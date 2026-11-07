@@ -26,6 +26,10 @@ public:
     float   radius = 16.0f;         // body radius, for later collision / arrival
     float   heading = 0.0f;          // facing angle in radians (derived from velocity)
 
+    // false = soldado neutral esperando a ser reclutado: no se mueve y el
+    // ejercito lo ignora hasta que World::update lo marca como reclutado.
+    bool    recruited = true;
+
     // Current steering target in world-space, and whether one is set. Each
     // agent's own - not shared - so e.g. Game can point different agents at
     // different tiles (see Game::updateMouseTarget). Seek and Arrive read it.

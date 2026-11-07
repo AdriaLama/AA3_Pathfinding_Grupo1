@@ -54,7 +54,7 @@ Steering Separation::GetSteering(const Agent& agent, const World& world) const
 {
     Vector2 push(0.0f, 0.0f);
     for (const Agent& other : world.agents) {
-        if (&other == &agent) {
+        if (&other == &agent || !other.recruited) {
             continue;
         }
         Vector2 offset = agent.position - other.position;
@@ -81,7 +81,7 @@ Steering Alignment::GetSteering(const Agent& agent, const World& world) const
     Vector2 sum(0.0f, 0.0f);
     int     count = 0;
     for (const Agent& other : world.agents) {
-        if (&other == &agent) {
+        if (&other == &agent || !other.recruited) {
             continue;
         }
         if (distance(agent.position, other.position) < radius_) {
@@ -100,7 +100,7 @@ Steering Cohesion::GetSteering(const Agent& agent, const World& world) const
     Vector2 sum(0.0f, 0.0f);
     int     count = 0;
     for (const Agent& other : world.agents) {
-        if (&other == &agent) {
+        if (&other == &agent || !other.recruited) {
             continue;
         }
         if (distance(agent.position, other.position) < radius_) {

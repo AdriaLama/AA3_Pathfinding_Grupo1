@@ -76,13 +76,41 @@ void World::update(float dt)
         }
     }
 
+    // Reclutamiento: un neutral se une si un reclutado esta a menos de 1.5 tiles.
+    // Se recoge primero y se aplica despues, para que no haya reclutamiento en
+    // cadena dentro del mismo frame.
+    const float recruitRadius = tileSize * 1.5f;
+    std::vector<size_t> toRecruit;
+    for (size_t n = 0; n < agents.size(); ++n) {
+        if (agents[n].recruited) continue;
+        for (const Agent& a : agents) {
+            if (a.recruited && distance(a.position, agents[n].position) < recruitRadius) {
+                toRecruit.push_back(n);
+                break;
+            }
+        }
+    }
+    for (size_t n : toRecruit) {
+        // Hereda el destino actual del ejercito para que se ponga en marcha.
+        for (const Agent& a : agents) {
+            if (a.recruited && distance(a.position, agents[n].position) < recruitRadius) {
+                agents[n].target = a.target;
+                agents[n].hasTarget = a.hasTarget;
+                break;
+            }
+        }
+        agents[n].recruited = true;
+    }
+
     // Pass 1: every agent decides from the same snapshot. Pass 2: all move.
-    forces_.resize(agents.size());
+    forces_.assign(agents.size(), Vector2(0.0f, 0.0f));
     for (size_t i = 0; i < agents.size(); ++i) {
+        if (!agents[i].recruited) continue;
         agents[i].selectSteering();
         forces_[i] = agents[i].computeSteering(*this);
     }
     for (size_t i = 0; i < agents.size(); ++i) {
+        if (!agents[i].recruited) continue;
         agents[i].integrate(dt, *this, forces_[i]);
     }
 }
