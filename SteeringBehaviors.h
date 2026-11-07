@@ -114,6 +114,23 @@ private:
     float radius_;
 };
 
+// Obstacle avoidance (task 4): looks `lookAhead` units ahead towards the
+// target (along the velocity if there is none). If a blocked tile
+// (tree, block, wall, map edge) is in the way, it steers sideways towards the
+// closest free gap so the agent goes AROUND it instead of pushing into it.
+// It looks with three "whiskers" (centre + both shoulders) so the body's edge
+// doesn't snag on corners, and if the agent is already rubbing a wall (pushed
+// there by the crowd) it nudges it off. Zero otherwise - meant for the top of
+// a PrioritizedList.
+class ObstacleAvoidance final : public SteeringBehavior
+{
+public:
+    explicit ObstacleAvoidance(float lookAhead) : lookAhead_(lookAhead) {}
+    Steering GetSteering(const Agent& agent, const World& world) const override;
+private:
+    float lookAhead_;
+};
+
 // ---------------------------------------------------------------------------
 // Composite
 // ---------------------------------------------------------------------------

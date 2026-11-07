@@ -18,10 +18,11 @@ class Agent;
 //
 // The tree built by makeMarch (makeArrival is identical with Arrive for Seek):
 //   PrioritizedList
-//     1. Separation(overlapRadius)        emergency: only bodies that overlap
-//     2. WeightedBlending
+//     1. ObstacleAvoidance                go round trees/blocks/walls (task 4)
+//     2. Separation(overlapRadius)        emergency: only bodies that overlap
+//     3. WeightedBlending
 //          WeightedBlending (flocking)    Separation + Alignment + Cohesion
-//          Seek                           the common objective (agent.target)
+//          Seek                           the agent's slot (agent.target)
 //
 // EXTEND: retune the army by editing the numbers in FlockingParams::forTileSize
 // / ArmyParams::forTileSize (Flocking.cpp); radii are in tiles so they follow
@@ -53,6 +54,7 @@ struct ArmyParams
     float arrivalSwitchRadius; // distance to target where Seek is swapped for Arrive
     float overlapRadius;       // emergency separation range (bodies touching)
     float overlapEpsilon;      // emergency wins when its force exceeds this (u/s^2)
+    float obstacleLookAhead;   // how far ahead ObstacleAvoidance looks (task 4)
 
     static ArmyParams forTileSize(float tileSize);
 };

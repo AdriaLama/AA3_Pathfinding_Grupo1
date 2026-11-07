@@ -137,10 +137,10 @@ int main(int argc, char *argv[])
     // and optionally its own maxSpeed/radius/influence map.
     int centerX = game.world().widthTiles / 2;
     int centerY = game.world().heightTiles / 2;
-    const int spawnOffsets[3][2] = { { 0, 0 }, { -8, -8 }, { 8, 8 } };
-    for (const auto &offset : spawnOffsets) {
-        int tileX = centerX + offset[0];
-        int tileY = centerY + offset[1];
+    // Task 4: a 4x4 block of soldiers, one tile apart.
+    for (int i = 0; i < 16; ++i) {
+        int tileX = centerX + (i % 4) - 2;
+        int tileY = centerY + (i / 4) - 2;
         nudgeOffBlockedTile(game.world(), tileX, tileY);
         Agent agent;
         agent.position = game.world().tileCenter(tileX, tileY);

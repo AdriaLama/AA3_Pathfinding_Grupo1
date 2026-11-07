@@ -602,9 +602,35 @@ void Game::updateMouseTarget()
     int tileX, tileY;
     world_.worldToTile(worldPos, tileX, tileY);
     if (world_.inBounds(tileX, tileY)) {
-        Agent &selected = world_.agents[selectedAgentIndex_];
-        selected.target = world_.tileCenter(tileX, tileY);
-        selected.hasTarget = true;
+        // Task 4: the whole army goes to the clicked tile, each agent to its
+        // own slot of a square block around it (one tile apart), so they
+        // don't all fight over the same point. A slot on a blocked tile
+        // moves to the nearest free tile (so they don't all pile up on one).
+        Vector2 centre = world_.tileCenter(tileX, tileY);
+        int n = (int)world_.agents.size();
+        int cols = (int)std::ceil(std::sqrt((float)n));
+        int rows = (n + cols - 1) / cols;
+        float spacing = (float)world_.tileSize;
+        for (int i = 0; i < n; ++i) {
+            Vector2 slot = centre + Vector2(((i % cols) - (cols - 1) * 0.5f) * spacing,
+                                            ((i / cols) - (rows - 1) * 0.5f) * spacing);
+            int sx, sy;
+            world_.worldToTile(slot, sx, sy);
+            for (int r = 1; r <= 3 && !world_.isWalkable(sx, sy); ++r) {
+                for (int dy = -r; dy <= r && !world_.isWalkable(sx, sy); ++dy) {
+                    for (int dx = -r; dx <= r; ++dx) {
+                        if (world_.isWalkable(sx + dx, sy + dy)) {
+                            sx += dx;
+                            sy += dy;
+                            break;
+                        }
+                    }
+                }
+            }
+            slot = world_.isWalkable(sx, sy) ? world_.tileCenter(sx, sy) : centre;
+            world_.agents[i].target = slot;
+            world_.agents[i].hasTarget = true;
+        }
     }
 }
 
@@ -716,6 +742,11 @@ void Game::update(float dt)
 
     // Keep the camera from panning far enough that the map scrolls off-screen.
     clampCameraToMap();
+
+    // Task 4: while the left button is held, the army follows the pointer.
+    if (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)) {
+        updateMouseTarget();
+    }
 
     // Advance the AI, then sync each agent's animation to its motion.
     world_.update(dt);

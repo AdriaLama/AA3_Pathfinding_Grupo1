@@ -34,8 +34,9 @@ ArmyParams ArmyParams::forTileSize(float tile)
     p.arrivalSlowRadius = tile * 4.0f;
     p.arrivalStopRadius = tile * 0.5f;
     p.arrivalSwitchRadius = tile * 5.0f;
-    p.overlapRadius = tile * 0.45f;
+    p.overlapRadius = tile * 0.7f;       // bodies are 0.5 tile wide: react just before touching
     p.overlapEpsilon = 140.0f;
+    p.obstacleLookAhead = tile * 1.5f;
     return p;
 }
 
@@ -49,7 +50,8 @@ namespace {
         blend->Add(std::move(goal), params.goalWeight);
 
         auto root = std::make_shared<PrioritizedList>(params.overlapEpsilon);
-        root->Add(std::make_shared<Separation>(params.overlapRadius));   // highest priority
+        root->Add(std::make_shared<ObstacleAvoidance>(params.obstacleLookAhead));   // highest priority
+        root->Add(std::make_shared<Separation>(params.overlapRadius));
         root->Add(blend);
         return root;
     }
@@ -61,8 +63,12 @@ SteeringPtr makeMarch(const ArmyParams& params)
     return makeArmyBehaviour(params, std::make_shared<Seek>(params.cruiseSpeedFactor));
 }
 
-SteeringPtr makeArrival(const ArmyParams& params)
+SteeringPtr makeArrival(const ArmyParams& armyParams)
 {
+    // Once arriving every agent goes to its own formation slot, so cohesion
+    // would only squeeze the block and make it shimmer: switch it off.
+    ArmyParams params = armyParams;
+    params.flocking.cohesionWeight = 0.0f;
     return makeArmyBehaviour(params, std::make_shared<Arrive>(params.arrivalSlowRadius,
         params.arrivalStopRadius,
         params.cruiseSpeedFactor));
