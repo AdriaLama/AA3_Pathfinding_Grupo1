@@ -1,14 +1,9 @@
-// ARCHIVO: steering behaviors (implementacion), siguiendo las diapositivas del Tema 2.
 #include "SteeringBehaviors.h"
 #include "Engine/Agent.hpp"
 #include "Engine/World.hpp"
 #include <algorithm>
 
-// ---------------------------------------------------------------------------
-// Funciones de las diapositivas
-// ---------------------------------------------------------------------------
-
-// C03 "Repas: Seek Behavior"
+// Seek Behavior"
 Vector2 CalculateSeekVelocity(const Vector2& targetPosition, const Agent& agent)
 {
     Vector2 DesiredVelocity = targetPosition - agent.position;
@@ -17,7 +12,6 @@ Vector2 CalculateSeekVelocity(const Vector2& targetPosition, const Agent& agent)
     return DesiredVelocity;
 }
 
-// C03 "Repas: Steering Behavior Structure"
 Vector2 CalculateSteeringForce(const Vector2& desiredVelocity, const Agent& agent)
 {
     // Calculate VelocityDelta
@@ -29,11 +23,7 @@ Vector2 CalculateSteeringForce(const Vector2& desiredVelocity, const Agent& agen
     return SteeringForce;
 }
 
-// ---------------------------------------------------------------------------
-// Hojas
-// ---------------------------------------------------------------------------
-
-// [Tarea 2/4] Seek
+// Seek
 Steering Seek::GetSteering(const Agent& agent, const World&) const
 {
     if (!agent.hasTarget) {
@@ -43,7 +33,7 @@ Steering Seek::GetSteering(const Agent& agent, const World&) const
     return Steering(CalculateSteeringForce(DesiredVelocity, agent));
 }
 
-// [Tarea 2/4] Arrive (C03 "Repas: Arrive Behavior")
+// Arrive
 Steering Arrive::GetSteering(const Agent& agent, const World&) const
 {
     if (!agent.hasTarget) {
@@ -56,12 +46,11 @@ Steering Arrive::GetSteering(const Agent& agent, const World&) const
         SpeedFactor = DistanceToTarget / slowingRadius_;
     ArriveSpeed *= SpeedFactor;
 
-    // "Despres fer Seek amb ArriveSpeed en comptes de MaxSpeed!"
     Vector2 DesiredVelocity = (agent.target - agent.position).normalized() * ArriveSpeed;
     return Steering(CalculateSteeringForce(DesiredVelocity, agent));
 }
 
-// [Tarea 3] Separation (C02 "Floc Separation")
+// Separation
 // Nota: no se cuenta el propio agente ni los soldados aun sin reclutar.
 Steering Separation::GetSteering(const Agent& agent, const World& world) const
 {
@@ -84,7 +73,7 @@ Steering Separation::GetSteering(const Agent& agent, const World& world) const
     return Steering(separationDirection);
 }
 
-// [Tarea 3] Cohesion (C02 "Floc Cohesion")
+// Cohesion
 Steering Cohesion::GetSteering(const Agent& agent, const World& world) const
 {
     int     neighborCount = 0;
@@ -107,7 +96,7 @@ Steering Cohesion::GetSteering(const Agent& agent, const World& world) const
     return Steering(cohesionDirection);
 }
 
-// [Tarea 3] Alignment (C02 "Floc Alignment")
+//Alignment
 Steering Alignment::GetSteering(const Agent& agent, const World& world) const
 {
     int     neighborCount = 0;
@@ -129,13 +118,9 @@ Steering Alignment::GetSteering(const Agent& agent, const World& world) const
     return Steering(alignmentDirection);
 }
 
-// [Tarea 4] Obstacle Avoidance (C02 "Collision Avoidance" con murs/objectes rectangulars)
+
 namespace {
 
-    // Obstacle_IntersectsSegment para nuestro mapa: los obstaculos son casillas
-    // cuadradas bloqueadas. Se recorre el segmento a pasos pequenos; en la
-    // primera casilla bloqueada se devuelve el punto de choque y la normal de
-    // la cara por la que se ha entrado.
     bool Obstacle_IntersectsSegment(const World& world, const Vector2& from, const Vector2& to,
         Vector2& intersectionPoint, Vector2& normalVector)
     {
@@ -162,14 +147,11 @@ namespace {
         return false;
     }
 
-} // namespace
+} 
 
 Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) const
 {
-    // Direccion del ray cast: hacia el objetivo (si no hay, segun la velocidad).
-    // Con la velocidad, al frenar delante del muro el rayo pasaba a mirar hacia
-    // atras, el esquive se apagaba y el Seek lo devolvia al muro: se quedaba
-    // vibrando entre los dos comportamientos.
+
     Vector2 dir = agent.hasTarget ? (agent.target - agent.position).normalized()
         : agent.velocity.normalized();
     if (dir.lengthSquared() < 1e-6f) {
@@ -177,7 +159,6 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     }
 
     // Tres ray casts: el central y uno desde cada hombro del agente
-    // ("Un sol ray cast rarament sera una bona solucio", C02).
     Vector2 side(-dir.y, dir.x);
     Vector2 intersectionPoint, normalVector;
     bool obstacleCollision = false;
@@ -194,11 +175,7 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     if (!obstacleCollision) {
         return Steering();
     }
-
-    // avoidTarget = intersectionPoint + normalVector * avoidanceDistance (C02),
-    // y ademas desplazado a lo largo de la pared para rodearla. El lado es hacia
-    // donde ya se mueve el agente (asi no cambia de idea cada frame); si aun no
-    // se mueve hacia ningun lado, hacia el lado del objetivo.
+ 
     Vector2 alongWall(-normalVector.y, normalVector.x);
     float sideSign = agent.velocity.x * alongWall.x + agent.velocity.y * alongWall.y;
     if (sideSign * sideSign < 1.0f) {
@@ -217,9 +194,6 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     return Steering(CalculateSteeringForce(DesiredVelocity, agent));
 }
 
-// ---------------------------------------------------------------------------
-// Composites
-// ---------------------------------------------------------------------------
 
 void CompositeBehavior::Add(SteeringPtr behavior, float weight)
 {
@@ -232,7 +206,7 @@ void CompositeBehavior::Remove(const SteeringPtr& behavior)
         [&](const Child& c) { return c.behavior == behavior; }), children_.end());
 }
 
-// [Tarea 2] Weighted Blending (C03)
+//Weighted Blending
 Steering WeightedBlending::GetSteering(const Agent& agent, const World& world) const
 {
     // steeringForce_total = steering1 * weight1 + ... + steeringN * weightN;
@@ -245,7 +219,7 @@ Steering WeightedBlending::GetSteering(const Agent& agent, const World& world) c
     return Steering(steeringForce_total);
 }
 
-// [Tarea 2] Prioritized Weighted Sum (C03)
+// Prioritized Weighted Sum
 Steering PrioritizedList::GetSteering(const Agent& agent, const World& world) const
 {
     for (const Child& group : children_)

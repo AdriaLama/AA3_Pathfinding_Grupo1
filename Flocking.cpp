@@ -1,12 +1,6 @@
-// ARCHIVO: el arbol de steering behaviors del ejercito (implementacion).
 #include "Flocking.h"
 #include "Engine/Agent.hpp"
 
-// ---------------------------------------------------------------------------
-// Constantes (nombres de las diapositivas). Las distancias van en casillas.
-// ---------------------------------------------------------------------------
-
-// [Tarea 3] Pesos del flocking (C02). Consejo de la diapositiva:
 // K_SEPARATION_FORCE > K_COHESION_FORCE > K_ALIGNMENT_FORCE
 const float K_SEPARATION_FORCE = 2.0f;
 const float K_COHESION_FORCE = 0.6f;
@@ -19,22 +13,21 @@ const float SEPARATION_RADIUS = 0.7f;   // menor que el hueco de la formacion (1
 const float COHESION_RADIUS = 6.0f;     // grande: el bloque no se parte
 const float ALIGNMENT_RADIUS = 3.0f;
 
-// [Tarea 2] Fuerza minima para que un grupo de la PrioritizedList mande
+//Fuerza minima para que un grupo de la PrioritizedList mande
 const float K_PRIORITY_THRESHOLD = 50.0f;
 
 // Separacion de emergencia: cuando dos cuerpos casi se tocan
 const float EMERGENCY_RADIUS = 0.6f;               // casillas (los cuerpos miden 0.5)
 const float K_EMERGENCY_SEPARATION_FORCE = 1000.0f;
 
-// [Tarea 4] Obstacle Avoidance
+//Obstacle Avoidance
 const float AVOIDANCE_LOOKAHEAD = 1.5f;   // casillas: largo del ray cast
 const float AVOIDANCE_DISTANCE = 1.0f;    // casillas: avoidTarget sobre la normal
 
-// [Tarea 4] Arrive
+// Arrive
 const float SLOWING_RADIUS = 4.0f;        // casillas: empieza a frenar
 const float ARRIVE_SWITCH_RADIUS = 5.0f;  // casillas: se cambia Seek por Arrive
 
-// ---------------------------------------------------------------------------
 
 SteeringPtr makeFlocking(float tile, bool withCohesion)
 {
@@ -52,7 +45,7 @@ SteeringPtr makeFlocking(float tile, bool withCohesion)
 
 namespace {
 
-    // [Tareas 2-4] Monta el arbol completo. Solo cambia el comportamiento de
+    //Monta el arbol completo. Solo cambia el comportamiento de
     // objetivo (Seek o Arrive) y si el flocking lleva cohesion.
     SteeringPtr makeArmyBehaviour(float tile, SteeringPtr goal, bool withCohesion)
     {
@@ -79,7 +72,7 @@ namespace {
         return root;
     }
 
-} // namespace
+} 
 
 ArmySteering ArmySteering::make(float tile)
 {
@@ -90,7 +83,7 @@ ArmySteering ArmySteering::make(float tile)
     return s;
 }
 
-// [Tarea 2] Cada soldado recibe los dos arboles; Agent::selectSteering elige uno u otro.
+//Cada soldado recibe los dos arboles; Agent::selectSteering elige uno u otro.
 void ArmySteering::applyTo(Agent& agent) const
 {
     agent.steering = march;

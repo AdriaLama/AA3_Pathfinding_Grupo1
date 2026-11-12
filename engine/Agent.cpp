@@ -1,8 +1,3 @@
-// FILE: Agent's movement (kinematics) + steering-behaviour plumbing (implementation).
-// FITS IN: World::update calls selectSteering/computeSteering/integrate every
-// frame; WHAT the agent wants comes from its SteeringBehavior (see
-// SteeringBehaviors.hpp / Flocking.hpp), this file only applies it.
-// EXTEND: new movement belongs in a SteeringBehavior, not here.
 #include "Agent.hpp"
 #include "World.hpp"
 #include <algorithm>
@@ -10,9 +5,6 @@
 
 namespace {
 
-    // Summary: whether a body of `radius`, centred at `center`, is clear of
-    // blocked tiles. Inputs: world (read-only), center/radius in world units.
-    // Output: bool; no side effects. Errors: none.
     // Se comprueban 8 puntos del borde del cuerpo (4 ejes + 4 diagonales).
     // Con solo los 4 de los ejes, un agente podia meterse en la esquina de una
     // casilla bloqueada y quedarse encajado sin poder moverse.
@@ -35,7 +27,6 @@ namespace {
         return true;
     }
 
-
     // Por debajo de esta velocidad Y de esta fraccion de maxForce el agente esta
     // "quieto": se pone su velocidad a cero, asi un grupo que ha llegado a su
     // destino se queda parado en vez de temblar por pequenas fuerzas opuestas
@@ -43,9 +34,9 @@ namespace {
     const float kRestSpeed = 6.0f;
     const float kRestForceFraction = 0.05f;
 
-} // namespace
+} 
 
-// [Tarea 2] Cambio dinamico de comportamiento: Seek -> Arrive al acercarse al
+// Cambio dinamico de comportamiento: Seek -> Arrive al acercarse al
 // objetivo, y vuelta a Seek si se aleja (con margen para que no parpadee).
 void Agent::selectSteering()
 {
@@ -110,9 +101,6 @@ void Agent::update(float dt, const World& world)
     selectSteering();
     integrate(dt, world, computeSteering(world));
 }
-
-// See Agent.hpp for the full contract (initInfluence/setInfluence/influenceAt/
-// clearInfluence) - implementation notes only below.
 
 void Agent::initInfluence(const World& world)
 {
