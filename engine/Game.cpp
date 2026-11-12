@@ -605,10 +605,11 @@ void Game::updateMouseTarget()
     int tileX, tileY;
     world_.worldToTile(worldPos, tileX, tileY);
     if (world_.inBounds(tileX, tileY)) {
-        // Task 4: the whole army goes to the clicked tile, each agent to its
-        // own slot of a square block around it (one tile apart), so they
-        // don't all fight over the same point. A slot on a blocked tile
-        // moves to the nearest free tile (so they don't all pile up on one).
+        // [Tarea 4] Control del punto de llegada de TODO el ejercito: cada soldado
+        // recibe su hueco en un bloque cuadrado alrededor de la casilla del raton.
+        // Huecos a una casilla de distancia, para que no se peleen por el mismo
+        // punto. Si un hueco cae en una casilla bloqueada, se mueve a la libre
+        // mas cercana (asi no se amontonan).
         Vector2 centre = world_.tileCenter(tileX, tileY);
         int n = 0;
         for (const Agent& a : world_.agents) if (a.recruited) ++n;
@@ -750,7 +751,7 @@ void Game::update(float dt)
     // Keep the camera from panning far enough that the map scrolls off-screen.
     clampCameraToMap();
 
-    // Task 4: while the left button is held, the army follows the pointer.
+    // [Tarea 4] Manteniendo el clic izquierdo, el ejercito sigue al puntero.
     if (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)) {
         updateMouseTarget();
     }

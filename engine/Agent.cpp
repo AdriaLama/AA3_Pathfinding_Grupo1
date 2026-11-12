@@ -34,14 +34,17 @@ namespace {
     }
 
 
-    // Below this speed AND this fraction of maxForce an agent is "settled": its
-    // velocity is zeroed so a crowd that has reached its destination stands still
-    // instead of shimmering from tiny opposing separation/cohesion forces.
+    // Por debajo de esta velocidad Y de esta fraccion de maxForce el agente esta
+    // "quieto": se pone su velocidad a cero, asi un grupo que ha llegado a su
+    // destino se queda parado en vez de temblar por pequenas fuerzas opuestas
+    // de separacion/cohesion.
     const float kRestSpeed = 6.0f;
     const float kRestForceFraction = 0.05f;
 
 } // namespace
 
+// [Tarea 2] Cambio dinamico de comportamiento: Seek -> Arrive al acercarse al
+// objetivo, y vuelta a Seek si se aleja (con margen para que no parpadee).
 void Agent::selectSteering()
 {
     if (!arrivalSteering || arrivalRadius <= 0.0f || !hasTarget) {
@@ -79,8 +82,8 @@ void Agent::integrate(float dt, const World& world, const Vector2& force)
         return;
     }
 
-    // Move one axis at a time so the agent slides along a blocked tile's edge
-    // instead of stopping dead; a blocked axis loses its velocity.
+    // Se mueve un eje cada vez para que el agente se deslice por el borde de una
+    // casilla bloqueada en vez de pararse en seco; el eje bloqueado pierde su velocidad.
     Vector2 delta = velocity * dt;
     Vector2 candidate = position;
     candidate.x += delta.x;

@@ -4,33 +4,34 @@
 
 class Agent;
 
-// FILE: battle-formation flocking built on the task-2 hierarchy - AA1, task 3.
-// FITS IN: World::update hands every agent that has no behaviour of its own
-// the ArmySteering below, and Agent switches between its two behaviours as it
-// nears its target (see Agent::selectSteering). Everything here is composition
-// of SteeringBehaviors.hpp classes - no new steering maths.
+// ARCHIVO: flocking en formacion de batalla construido con la jerarquia de la
+// tarea 2 - AA1, tarea 3.
+// ENCAJE: World::update da a cada agente sin comportamiento propio el
+// ArmySteering de abajo, y Agent cambia entre sus dos comportamientos al
+// acercarse al objetivo (ver Agent::selectSteering). Todo aqui es composicion
+// de clases de SteeringBehaviors.h, sin matematicas de steering nuevas.
 //
-// Reference: Total War. A regiment moves as one compact block - men keep an
-// even spacing (Separation), face and march the same way at a shared pace
-// (Alignment), stragglers close up on the block (Cohesion), the whole block
-// heads for the clicked point at a walking pace and slows down together when
-// it gets there (Seek -> Arrive).
+// Referente: Total War. Un regimiento se mueve como un bloque compacto: los
+// soldados mantienen la misma distancia (Separacion), miran y marchan en la
+// misma direccion al mismo ritmo (Alineamiento), los rezagados se reincorporan
+// al bloque (Cohesion), y todo el bloque va al punto clicado a paso de marcha
+// y frena a la vez al llegar (Seek -> Arrive).
 //
-// The tree built by makeMarch (makeArrival is identical with Arrive for Seek):
+// El arbol que monta makeMarch (makeArrival es igual con Arrive en vez de Seek):
 //   PrioritizedList
-//     1. ObstacleAvoidance                go round trees/blocks/walls (task 4)
-//     2. Separation(overlapRadius)        emergency: only bodies that overlap
+//     1. ObstacleAvoidance                rodear arboles/bloques/muros (tarea 4)
+//     2. Separation(overlapRadius)        emergencia: solo cuerpos que se solapan
 //     3. WeightedBlending
-//          WeightedBlending (flocking)    Separation + Alignment + Cohesion
-//          Seek                           the agent's slot (agent.target)
+//          WeightedBlending (flocking)    Separacion + Alineamiento + Cohesion
+//          Seek                           el hueco del agente (agent.target)
 //
-// EXTEND: retune the army by editing the numbers in FlockingParams::forTileSize
-// / ArmyParams::forTileSize (Flocking.cpp); radii are in tiles so they follow
-// World::tileSize.
+// AMPLIAR: para reajustar el ejercito, cambia los numeros de
+// FlockingParams::forTileSize / ArmyParams::forTileSize (Flocking.cpp); los
+// radios van en casillas, asi siguen a World::tileSize.
 
 struct FlockingParams
 {
-    float separationRadius;   // world units
+    float separationRadius;   // unidades del mundo
     float alignmentRadius;
     float cohesionRadius;
     float separationWeight;
@@ -40,32 +41,33 @@ struct FlockingParams
     static FlockingParams forTileSize(float tileSize);
 };
 
-// Separation + Alignment + Cohesion as a WeightedBlending (the task-3 flock).
+// Separacion + Alineamiento + Cohesion como un WeightedBlending (el flock de la tarea 3).
 SteeringPtr makeFlocking(const FlockingParams& params);
 
 struct ArmyParams
 {
     FlockingParams flocking;
-    float flockWeight;         // weight of the whole flock in the final blend
-    float goalWeight;          // weight of Seek / Arrive in the final blend
-    float cruiseSpeedFactor;   // fraction of agent.maxSpeed the army marches at
-    float arrivalSlowRadius;   // Arrive starts braking here
-    float arrivalStopRadius;   // Arrive wants zero speed inside this
-    float arrivalSwitchRadius; // distance to target where Seek is swapped for Arrive
-    float overlapRadius;       // emergency separation range (bodies touching)
-    float overlapEpsilon;      // emergency wins when its force exceeds this (u/s^2)
-    float obstacleLookAhead;   // how far ahead ObstacleAvoidance looks (task 4)
+    float flockWeight;         // peso de todo el flock en la mezcla final
+    float goalWeight;          // peso de Seek / Arrive en la mezcla final
+    float cruiseSpeedFactor;   // fraccion de agent.maxSpeed a la que marcha el ejercito
+    float arrivalSlowRadius;   // Arrive empieza a frenar aqui
+    float arrivalStopRadius;   // Arrive quiere velocidad cero dentro de este radio
+    float arrivalSwitchRadius; // distancia al objetivo a la que Seek se cambia por Arrive
+    float overlapRadius;       // radio de la separacion de emergencia (cuerpos tocandose)
+    float overlapEpsilon;      // la emergencia manda cuando su fuerza supera esto (u/s^2)
+    float obstacleLookAhead;   // cuanto mira por delante ObstacleAvoidance (tarea 4)
 
     static ArmyParams forTileSize(float tileSize);
 };
 
-// Flock + Seek (marching towards the target).
+// Flock + Seek (marchando hacia el objetivo).
 SteeringPtr makeMarch(const ArmyParams& params);
-// Flock + Arrive (closing in on the target and stopping on it).
+// Flock + Arrive (acercandose al objetivo y parando en el).
 SteeringPtr makeArrival(const ArmyParams& params);
 
-// The pair of behaviours an army agent swaps between. One instance is meant
-// to be shared by the whole army (behaviours are stateless per agent).
+// La pareja de comportamientos entre los que cambia un soldado. Una sola
+// instancia se comparte entre todo el ejercito (los comportamientos no guardan
+// estado por agente).
 struct ArmySteering
 {
     SteeringPtr march;
@@ -73,7 +75,7 @@ struct ArmySteering
     float       switchRadius = 0.0f;
 
     static ArmySteering make(float tileSize);
-    // Gives `agent` these behaviours (its previous ones are replaced).
+    // Da a `agent` estos comportamientos (sustituye los que tuviera).
     void applyTo(Agent& agent) const;
 };
 

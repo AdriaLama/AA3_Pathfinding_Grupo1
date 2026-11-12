@@ -1,20 +1,23 @@
-// FILE: battle-formation flocking (implementation) - AA1, task 3.
-// FITS IN: see Flocking.hpp for the structure and the Total War reference.
+// ARCHIVO: flocking en formacion de batalla (implementacion) - AA1, tarea 3.
+// ENCAJE: la estructura y el referente (Total War) estan en Flocking.h.
 #include "Flocking.h"
 #include "Engine/Agent.hpp"
 
+// [Tarea 3] Parametros del flocking ajustados para que parezca una formacion:
+// separacion fuerte (huecos regulares), alineamiento medio, cohesion suave.
 FlockingParams FlockingParams::forTileSize(float tile)
 {
     FlockingParams p;
-    p.separationRadius = tile * 1.0f;   // preferred spacing between men
-    p.alignmentRadius = tile * 3.0f;   // who they copy the heading of
-    p.cohesionRadius = tile * 6.0f;   // large: the block must not split in two
+    p.separationRadius = tile * 1.0f;   // distancia preferida entre soldados
+    p.alignmentRadius = tile * 3.0f;   // de quienes copian la direccion
+    p.cohesionRadius = tile * 6.0f;   // grande: el bloque no debe partirse en dos
     p.separationWeight = 1.6f;
     p.alignmentWeight = 0.6f;
     p.cohesionWeight = 0.4f;
     return p;
 }
 
+// [Tarea 3] Flocking = WeightedBlending(Separacion, Alineamiento, Cohesion).
 SteeringPtr makeFlocking(const FlockingParams& params)
 {
     auto flock = std::make_shared<WeightedBlending>();
@@ -30,11 +33,11 @@ ArmyParams ArmyParams::forTileSize(float tile)
     p.flocking = FlockingParams::forTileSize(tile);
     p.flockWeight = 1.0f;
     p.goalWeight = 1.0f;
-    p.cruiseSpeedFactor = 0.7f;          // a march, not a sprint
+    p.cruiseSpeedFactor = 0.7f;          // marcha, no carrera
     p.arrivalSlowRadius = tile * 4.0f;
     p.arrivalStopRadius = tile * 0.5f;
     p.arrivalSwitchRadius = tile * 5.0f;
-    p.overlapRadius = tile * 0.7f;       // bodies are 0.5 tile wide: react just before touching
+    p.overlapRadius = tile * 0.7f;       // los cuerpos miden 0.5 casillas: reaccionar justo antes de tocarse
     p.overlapEpsilon = 140.0f;
     p.obstacleLookAhead = tile * 1.5f;
     return p;
@@ -42,7 +45,10 @@ ArmyParams ArmyParams::forTileSize(float tile)
 
 namespace {
 
-    // Shared skeleton of makeMarch / makeArrival: only the goal behaviour differs.
+    // Esqueleto comun de makeMarch / makeArrival: solo cambia el comportamiento de objetivo.
+    // [Tareas 2-4] Arbol del ejercito:
+    //   PrioritizedList( Obstaculos, Separacion de emergencia,
+    //                    WeightedBlending(Flocking, Seek o Arrive) )
     SteeringPtr makeArmyBehaviour(const ArmyParams& params, SteeringPtr goal)
     {
         auto blend = std::make_shared<WeightedBlending>();
@@ -50,7 +56,7 @@ namespace {
         blend->Add(std::move(goal), params.goalWeight);
 
         auto root = std::make_shared<PrioritizedList>(params.overlapEpsilon);
-        root->Add(std::make_shared<ObstacleAvoidance>(params.obstacleLookAhead));   // highest priority
+        root->Add(std::make_shared<ObstacleAvoidance>(params.obstacleLookAhead));   // maxima prioridad
         root->Add(std::make_shared<Separation>(params.overlapRadius));
         root->Add(blend);
         return root;
@@ -58,15 +64,17 @@ namespace {
 
 } // namespace
 
+// [Tarea 4] Lejos del objetivo: flocking + Seek.
 SteeringPtr makeMarch(const ArmyParams& params)
 {
     return makeArmyBehaviour(params, std::make_shared<Seek>(params.cruiseSpeedFactor));
 }
 
+// [Tarea 4] Cerca del objetivo: flocking + Arrive.
 SteeringPtr makeArrival(const ArmyParams& armyParams)
 {
-    // Once arriving every agent goes to its own formation slot, so cohesion
-    // would only squeeze the block and make it shimmer: switch it off.
+    // Al llegar, cada agente va a su propio hueco de la formacion, asi que la
+    // cohesion solo apretaria el bloque y lo haria vibrar: se desactiva.
     ArmyParams params = armyParams;
     params.flocking.cohesionWeight = 0.0f;
     return makeArmyBehaviour(params, std::make_shared<Arrive>(params.arrivalSlowRadius,
@@ -84,6 +92,7 @@ ArmySteering ArmySteering::make(float tileSize)
     return s;
 }
 
+// [Tarea 2] Cada agente recibe los dos arboles; Agent::selectSteering elige uno u otro.
 void ArmySteering::applyTo(Agent& agent) const
 {
     agent.steering = march;

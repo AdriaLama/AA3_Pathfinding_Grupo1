@@ -5,28 +5,29 @@
 #include <vector>
 #include "Engine/Vector2.hpp"
 
-class Agent;   // forward declarations: Agent.hpp includes this header
+class Agent;   // declaraciones adelantadas: Agent.hpp incluye este header
 class World;
 
-// FILE: steering behaviour hierarchy (Composite pattern) - AA1, task 2.
-// FITS IN: Agent owns a SteeringPtr and, every frame, asks it for a
-// Steering (World::update -> Agent::computeSteering). Leaves (Seek, Arrive,
-// Separation, Alignment, Cohesion) and composites (WeightedBlending,
-// PrioritizedList) share ONE interface, so a composite can hold leaves or
-// other composites, and any of them can be swapped on an agent at runtime
+// ARCHIVO: jerarquia de steering behaviors (patron Composite) - AA1, tarea 2.
+// ENCAJE: cada Agent tiene un SteeringPtr y, cada frame, le pide un Steering
+// (World::update -> Agent::computeSteering). Las hojas (Seek, Arrive,
+// Separation, Alignment, Cohesion, ObstacleAvoidance) y los composites
+// (WeightedBlending, PrioritizedList) comparten UNA misma interfaz, asi que un
+// composite puede contener hojas u otros composites, y cualquiera de ellos se
+// puede cambiar en un agente en tiempo de ejecucion
 // (Agent::steering = std::make_shared<Arrive>(...)).
-// IMPORTANT INVARIANT: GetSteering is const and stateless with respect to the
-// agent it is asked about, so ONE behaviour object can be shared by every
-// agent in the army (see Flocking.hpp). Forces are accelerations
-// (units / second^2) and every leaf returns at most agent.maxForce.
-// EXTEND: new behaviour = new leaf deriving from SteeringBehavior; it can be
-// dropped into any composite without touching the others.
+// IMPORTANTE: GetSteering es const y no guarda estado del agente, asi que UN
+// mismo objeto de comportamiento se puede compartir entre todo el ejercito
+// (ver Flocking.h). Las fuerzas son aceleraciones (unidades / segundo^2) y
+// cada hoja devuelve como maximo agent.maxForce.
+// AMPLIAR: un comportamiento nuevo = una hoja nueva que herede de
+// SteeringBehavior; se puede meter en cualquier composite sin tocar el resto.
 
-// Output of a behaviour. Only a linear acceleration for now: heading is
-// derived from velocity by Agent, so no angular part is needed.
+// Resultado de un comportamiento. Solo aceleracion lineal: la orientacion la
+// saca Agent de la velocidad, asi que no hace falta parte angular.
 struct Steering
 {
-    Vector2 linear;   // desired acceleration, units / second^2
+    Vector2 linear;   // aceleracion deseada, unidades / segundo^2
 
     Steering() = default;
     explicit Steering(const Vector2& linear) : linear(linear) {}
@@ -37,25 +38,27 @@ struct Steering
     bool      isZero(float epsilon) const { return linear.lengthSquared() <= epsilon * epsilon; }
 };
 
-// Component of the Composite pattern (UML: SteeringBehavior).
+// [Tarea 2] Component del patron Composite (UML: SteeringBehavior): interfaz
+// comun, hojas y composites se usan igual.
 class SteeringBehavior
 {
 public:
     virtual ~SteeringBehavior() = default;
-    // Summary: the acceleration this behaviour wants for `agent` right now.
-    // Inputs: agent (the one being steered), world (read-only: neighbours).
-    // Output: Steering; no side effects. Errors: none - a behaviour that has
-    // nothing to do (no target, no neighbours) returns a zero Steering.
+    // La aceleracion que este comportamiento quiere ahora para `agent`.
+    // Entrada: el agente que se mueve y el mundo (solo lectura: vecinos,
+    // obstaculos). Salida: un Steering, sin efectos secundarios. Si no tiene
+    // nada que hacer (sin objetivo, sin vecinos) devuelve un Steering nulo.
     virtual Steering GetSteering(const Agent& agent, const World& world) const = 0;
 };
 using SteeringPtr = std::shared_ptr<SteeringBehavior>;
 
 // ---------------------------------------------------------------------------
-// Leaves
+// Hojas
 // ---------------------------------------------------------------------------
 
-// Reynolds seek: head at full speed straight at agent.target.
-// speedFactor scales the cruise speed (1 = agent.maxSpeed). Zero without target.
+// [Tarea 2/4] Seek: ir a toda velocidad directo a agent.target (el ejercito
+// marcha hacia el punto del raton). speedFactor escala la velocidad de
+// crucero (1 = agent.maxSpeed). Nulo si no hay objetivo.
 class Seek final : public SteeringBehavior
 {
 public:
@@ -65,9 +68,10 @@ private:
     float speedFactor_;
 };
 
-// Reynolds arrive: like Seek, but the desired speed drops linearly to zero as
-// the agent gets from slowRadius down to stopRadius from agent.target, so it
-// stops on the target instead of overshooting. Zero without target.
+// [Tarea 2/4] Arrive: como Seek, pero la velocidad deseada baja linealmente
+// hasta cero entre slowRadius y stopRadius, asi el agente para en el objetivo
+// en vez de pasarse. Seek -> Arrive se cambia en Agent::selectSteering.
+// Nulo si no hay objetivo.
 class Arrive final : public SteeringBehavior
 {
 public:
@@ -80,8 +84,8 @@ private:
     float speedFactor_;
 };
 
-// Reynolds separation: push away from every neighbour closer than `radius`,
-// the closer the harder (linear falloff, full force when overlapping).
+// [Tarea 3] Flocking - Separacion: alejarse de cada vecino a menos de
+// `radius`; cuanto mas cerca, mas fuerte (fuerza maxima si se solapan).
 class Separation final : public SteeringBehavior
 {
 public:
@@ -91,8 +95,8 @@ private:
     float radius_;
 };
 
-// Reynolds alignment: match the average velocity of the neighbours within
-// `radius`. Zero when alone.
+// [Tarea 3] Flocking - Alineamiento: igualar la velocidad media de los
+// vecinos a menos de `radius` (ir en la misma direccion). Nulo si esta solo.
 class Alignment final : public SteeringBehavior
 {
 public:
@@ -102,9 +106,10 @@ private:
     float radius_;
 };
 
-// Reynolds cohesion: move towards the centre of mass of the neighbours within
-// `radius`. The pull grows with the distance to that centre, so it vanishes
-// at the centre (no oscillation around it). Zero when alone.
+// [Tarea 3] Flocking - Cohesion: ir hacia el centro de masas de los vecinos a
+// menos de `radius` (no separarse del grupo). La fuerza crece con la
+// distancia a ese centro y es cero en el centro (asi no oscila). Nulo si esta
+// solo.
 class Cohesion final : public SteeringBehavior
 {
 public:
@@ -114,14 +119,14 @@ private:
     float radius_;
 };
 
-// Obstacle avoidance (task 4): looks `lookAhead` units ahead towards the
-// target (along the velocity if there is none). If a blocked tile
-// (tree, block, wall, map edge) is in the way, it steers sideways towards the
-// closest free gap so the agent goes AROUND it instead of pushing into it.
-// It looks with three "whiskers" (centre + both shoulders) so the body's edge
-// doesn't snag on corners, and if the agent is already rubbing a wall (pushed
-// there by the crowd) it nudges it off. Zero otherwise - meant for the top of
-// a PrioritizedList.
+// [Tarea 4] Esquivar obstaculos (arboles, bloques, muros, borde del mapa):
+// interaccion con el entorno. Mira `lookAhead` unidades por delante hacia el
+// objetivo (o segun la velocidad si no hay objetivo). Si hay una casilla
+// bloqueada en medio, lo RODEA en vez de empujar contra ella. Mira con tres
+// "bigotes" (centro y los dos hombros) para que el borde del cuerpo no se
+// enganche en las esquinas, y si el agente ya esta rozando un muro (empujado
+// por el grupo) lo aparta. Nulo en otro caso, pensado para ir el primero en
+// una PrioritizedList.
 class ObstacleAvoidance final : public SteeringBehavior
 {
 public:
@@ -132,25 +137,26 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// Composite
+// Composites
 // ---------------------------------------------------------------------------
 
-// Composite of the pattern (UML: CompositeBehavior). Holds the children and
-// Add/Remove; how their results are combined is up to the two subclasses.
+// [Tarea 2] Composite del patron (UML: CompositeBehavior): guarda los hijos
+// (hojas u otros composites) con su peso y los Add/Remove. Como se combinan
+// sus resultados lo decide cada una de las dos subclases.
 class CompositeBehavior : public SteeringBehavior
 {
 public:
     struct Child
     {
         SteeringPtr behavior;
-        float       weight;   // used by WeightedBlending, ignored by PrioritizedList
+        float       weight;   // lo usa WeightedBlending; PrioritizedList lo ignora
     };
 
-    // Adds a child (null and self are ignored). Order = insertion order.
+    // Anade un hijo (se ignoran null y el propio composite). Orden = orden de insercion.
     void Add(SteeringPtr behavior, float weight = 1.0f);
-    // Removes every occurrence of `behavior`. Output: true if something went.
+    // Quita todas las apariciones de `behavior`. Devuelve true si quito alguno.
     bool Remove(const SteeringPtr& behavior);
-    // Retunes a child's weight at runtime. Output: false if it isn't a child.
+    // Cambia el peso de un hijo en tiempo de ejecucion. false si no es hijo.
     bool SetWeight(const SteeringPtr& behavior, float weight);
     void   Clear() { children_.clear(); }
     size_t Size() const { return children_.size(); }
@@ -159,18 +165,19 @@ protected:
     std::vector<Child> children_;
 };
 
-// Weighted Blending: sum of every child's steering times its weight,
-// truncated to agent.maxForce so a nested composite stays bounded too.
+// [Tarea 2] Weighted Blending: suma del steering de cada hijo por su peso,
+// recortada a agent.maxForce para que un composite anidado tambien quede
+// acotado.
 class WeightedBlending final : public CompositeBehavior
 {
 public:
     Steering GetSteering(const Agent& agent, const World& world) const override;
 };
 
-// Prioritized List: children are asked in insertion order (first added =
-// highest priority); the first one whose steering is bigger than `epsilon`
-// (units / second^2) wins and the rest are not even evaluated. Use it for
-// "emergency first, ordinary movement otherwise".
+// [Tarea 2] Prioritized List: se pregunta a los hijos en orden de insercion
+// (el primero anadido = maxima prioridad); manda el primero cuyo steering
+// supere `epsilon` (unidades / segundo^2) y el resto ni se evalua. Sirve para
+// "primero la emergencia, si no, el movimiento normal".
 class PrioritizedList final : public CompositeBehavior
 {
 public:

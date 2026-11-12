@@ -30,37 +30,38 @@ public:
     // ejercito lo ignora hasta que World::update lo marca como reclutado.
     bool    recruited = true;
 
-    // Current steering target in world-space, and whether one is set. Each
-    // agent's own - not shared - so e.g. Game can point different agents at
-    // different tiles (see Game::updateMouseTarget). Seek and Arrive read it.
+    // Objetivo actual en coordenadas del mundo, y si hay uno. Cada agente tiene
+    // el suyo (no compartido), asi Game puede mandar a cada soldado a su hueco
+    // de la formacion (ver Game::updateMouseTarget). Lo leen Seek y Arrive.
     Vector2 target;
     bool    hasTarget = false;
 
-    // --- Steering behaviours (task 2) -------------------------------------
-    // The behaviour driving this agent. Left null, World::update gives the
-    // agent the shared army behaviour (Flocking.hpp). Behaviours are stateless
-    // per agent, so the same object may be shared by many agents.
+    // --- Steering behaviors (tarea 2) -------------------------------------
+    // El comportamiento que mueve a este agente. Si se deja en null,
+    // World::update le da el comportamiento compartido del ejercito
+    // (Flocking.h). No guardan estado por agente, asi que el mismo objeto se
+    // puede compartir entre muchos agentes.
     SteeringPtr steering;
-    // Optional dynamic switch: while the agent is closer than arrivalRadius to
-    // its target, arrivalSteering is used instead of `steering` (e.g. Seek ->
-    // Arrive as the army nears the pointer). Not set / radius <= 0 = never.
+    // Cambio dinamico opcional: mientras el agente esta a menos de arrivalRadius
+    // de su objetivo, se usa arrivalSteering en vez de `steering` (Seek ->
+    // Arrive cuando el ejercito se acerca al puntero). Sin poner / radio <= 0 = nunca.
     SteeringPtr arrivalSteering;
     float       arrivalRadius = 0.0f;
 
-    // Summary: decide which behaviour is active this frame (steering vs
-    // arrivalSteering). Hysteresis: it switches to arrival at arrivalRadius but
-    // only goes back at 1.25 * arrivalRadius, so an agent hovering at the edge
-    // doesn't flicker between the two. Side effects: updates the private flag.
+    // Decide que comportamiento esta activo este frame (steering o
+    // arrivalSteering). Con histeresis: pasa a arrival en arrivalRadius pero solo
+    // vuelve a 1.25 * arrivalRadius, asi un agente justo en el borde no parpadea
+    // entre los dos. Efecto: actualiza el flag privado.
     void selectSteering();
-    // Summary: the acceleration the active behaviour asks for, clamped to
-    // maxForce. Output: force (units / second^2); no side effects. A null
-    // behaviour returns (0,0).
+    // La aceleracion que pide el comportamiento activo, recortada a maxForce.
+    // Salida: fuerza (unidades / segundo^2), sin efectos. Sin comportamiento
+    // devuelve (0,0).
     Vector2 computeSteering(const World& world) const;
-    // Summary: apply `force` for dt seconds - velocity, position (with tile
-    // collision) and heading. Side effects: mutates this agent only.
-    // WATCH OUT: reads other agents only through computeSteering, so call
-    // computeSteering for ALL agents first and integrate afterwards (as
-    // World::update does) - otherwise agents see half-updated neighbours.
+    // Aplica `force` durante dt segundos: velocidad, posicion (con colision
+    // contra casillas) y orientacion. Solo modifica este agente.
+    // CUIDADO: los demas agentes solo se leen en computeSteering, asi que hay
+    // que llamar a computeSteering para TODOS primero e integrar despues (como
+    // hace World::update); si no, ven vecinos a medio actualizar.
     void integrate(float dt, const World& world, const Vector2& force);
     // Summary: convenience for a single agent: selectSteering + computeSteering
     // + integrate. World::update does NOT use this (it needs two passes).
@@ -80,7 +81,7 @@ public:
     void  clearInfluence();
 
 private:
-    bool               arriving_ = false;   // true while arrivalSteering is the active one
+    bool               arriving_ = false;   // true mientras arrivalSteering es el activo
 
     int                influenceWidth_ = 0;
     int                influenceHeight_ = 0;

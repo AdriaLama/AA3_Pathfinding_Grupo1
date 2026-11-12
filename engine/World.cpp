@@ -62,8 +62,9 @@ void World::addObject(ObjectType type, int tileX, int tileY, int tileIndex)
 
 void World::update(float dt)
 {
-    // Agents without their own behaviour get the shared army one. Built once,
-    // on first use, so it picks up the tileSize the map was loaded with.
+    // [Tarea 3] Todos los soldados comparten el mismo arbol de comportamientos.
+    // Los agentes sin comportamiento propio reciben el del ejercito. Se crea una
+    // vez, la primera vez que se usa, para coger el tileSize con el que se cargo el mapa.
     if (!armyReady_ && tileSize > 0) {
         armySteering_ = ArmySteering::make((float)tileSize);
         armyReady_ = true;
@@ -76,6 +77,7 @@ void World::update(float dt)
         }
     }
 
+    // [Tarea 4] Interaccion con otros agentes.
     // Reclutamiento: un neutral se une si un reclutado esta a menos de 1.5 tiles.
     // Se recoge primero y se aplica despues, para que no haya reclutamiento en
     // cadena dentro del mismo frame.
@@ -102,7 +104,7 @@ void World::update(float dt)
         agents[n].recruited = true;
     }
 
-    // Pass 1: every agent decides from the same snapshot. Pass 2: all move.
+    // Pasada 1: todos deciden con la misma foto del mundo. Pasada 2: todos se mueven.
     forces_.assign(agents.size(), Vector2(0.0f, 0.0f));
     for (size_t i = 0; i < agents.size(); ++i) {
         if (!agents[i].recruited) continue;

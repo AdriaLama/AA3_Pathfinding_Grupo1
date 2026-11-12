@@ -1,5 +1,5 @@
-// FILE: steering behaviour hierarchy (implementation) - AA1, task 2.
-// FITS IN: see SteeringBehaviors.hpp for the contracts; this file is the "how".
+// ARCHIVO: jerarquia de steering behaviors (implementacion) - AA1, tarea 2.
+// ENCAJE: los contratos estan en SteeringBehaviors.h; este archivo es el "como".
 #include "SteeringBehaviors.h"
 #include "Engine/Agent.hpp"
 #include "Engine/World.hpp"
@@ -8,12 +8,13 @@
 
 namespace {
 
-    // How hard a velocity error is corrected, in 1/second: force = error * gain.
-    // 4 means "close the gap in about a quarter of a second" - responsive enough
-    // for soldiers but not a snap. The result is always clamped to maxForce.
+    // Con que fuerza se corrige un error de velocidad, en 1/segundo:
+    // fuerza = error * ganancia. 4 = "cerrar la diferencia en un cuarto de
+    // segundo", suficiente para soldados sin ser brusco. El resultado siempre
+    // se recorta a maxForce.
     const float kVelocityGain = 4.0f;
 
-    // Steering that makes the agent's velocity approach `desiredVelocity`.
+    // Steering que hace que la velocidad del agente se acerque a `desiredVelocity`.
     Steering velocityMatch(const Agent& agent, const Vector2& desiredVelocity)
     {
         return Steering(((desiredVelocity - agent.velocity) * kVelocityGain).truncated(agent.maxForce));
@@ -22,7 +23,7 @@ namespace {
 } // namespace
 
 // ---------------------------------------------------------------------------
-// Leaves
+// Hojas
 // ---------------------------------------------------------------------------
 
 Steering Seek::GetSteering(const Agent& agent, const World&) const
@@ -30,6 +31,7 @@ Steering Seek::GetSteering(const Agent& agent, const World&) const
     if (!agent.hasTarget) {
         return Steering();
     }
+    // Velocidad deseada: directo al objetivo a velocidad de crucero.
     Vector2 desired = (agent.target - agent.position).normalized() * (agent.maxSpeed * speedFactor_);
     return velocityMatch(agent, desired);
 }
@@ -42,7 +44,8 @@ Steering Arrive::GetSteering(const Agent& agent, const World&) const
     Vector2 toTarget = agent.target - agent.position;
     float   dist = toTarget.length();
 
-    // 0 at stopRadius (or closer), 1 at slowRadius (or farther), linear between.
+    // Clave del Arrive: la velocidad deseada baja con la distancia.
+    // 0 en stopRadius (o mas cerca), 1 en slowRadius (o mas lejos), lineal entre medias.
     float span = std::max(slowRadius_ - stopRadius_, 1e-3f);
     float scale = std::min(std::max((dist - stopRadius_) / span, 0.0f), 1.0f);
 
@@ -67,10 +70,11 @@ Steering Separation::GetSteering(const Agent& agent, const World& world) const
             away = offset / dist;
         }
         else {
-            // Exactly on top of each other: no direction exists, so pick
-            // opposite ones deterministically (by address) so the pair splits.
+            // Justo uno encima del otro: no hay direccion, asi que se elige
+            // una opuesta para cada uno (segun su direccion de memoria) y se separan.
             away = (&agent < &other) ? Vector2(1.0f, 0.0f) : Vector2(-1.0f, 0.0f);
         }
+        // Cuanto mas cerca esta el vecino, mas fuerte el empuje.
         push += away * ((radius_ - dist) / radius_);
     }
     return Steering(push.truncated(1.0f) * agent.maxForce);
@@ -92,6 +96,7 @@ Steering Alignment::GetSteering(const Agent& agent, const World& world) const
     if (count == 0) {
         return Steering();
     }
+    // Copia la velocidad media de los vecinos.
     return velocityMatch(agent, sum / (float)count);
 }
 
@@ -111,8 +116,9 @@ Steering Cohesion::GetSteering(const Agent& agent, const World& world) const
     if (count == 0) {
         return Steering();
     }
+    // Va hacia el centro de masas de los vecinos.
     Vector2 toCentre = sum / (float)count - agent.position;
-    // Proportional pull: full force at `radius_` from the centre, none on it.
+    // Fuerza proporcional: maxima a `radius_` del centro, cero en el centro.
     return Steering((toCentre / radius_).truncated(1.0f) * agent.maxForce);
 }
 
@@ -122,12 +128,12 @@ namespace {
     {
         int tx, ty;
         world.worldToTile(p, tx, ty);
-        return !world.isWalkable(tx, ty);   // out of bounds counts as blocked
+        return !world.isWalkable(tx, ty);   // fuera del mapa cuenta como bloqueado
     }
 
-    // Unit vector pointing away from the blocked tiles the agent's body is
-    // touching (8 probes just outside its radius, diagonals included so tile
-    // corners count), or (0,0) when it touches nothing.
+    // Vector unitario que se aleja de las casillas bloqueadas que toca el cuerpo
+    // del agente (8 puntos justo fuera de su radio, diagonales incluidas para
+    // que cuenten las esquinas), o (0,0) si no toca nada.
     Vector2 wallPush(const World& world, const Agent& agent)
     {
         float   reach = agent.radius + world.tileSize * 0.15f;
@@ -147,17 +153,19 @@ namespace {
 
 } // namespace
 
+// [Tarea 4] Pasos: 1) mirar si hay un obstaculo delante, 2) elegir por donde
+// rodearlo (extremo del muro o lado del arbol), 3) ir hacia ese punto.
 Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) const
 {
     if (world.tileSize <= 0) {
         return Steering();
     }
 
-    // Look towards the TARGET (not along the velocity): while the agent slides
-    // sideways along a wall its velocity points somewhere free, which would
-    // switch the avoidance off and let Seek pull it straight back into the
-    // wall. Looking at the target keeps it on until the wall is really cleared.
-    // No target (or already there): fall back to the velocity.
+    // Mirar hacia el OBJETIVO (no segun la velocidad): mientras el agente se
+    // desliza de lado a lo largo de un muro, su velocidad apunta a un sitio
+    // libre, lo que apagaria el esquive y el Seek lo devolveria contra el muro.
+    // Mirando al objetivo sigue activo hasta que de verdad ha pasado el muro.
+    // Sin objetivo (o ya en el): se usa la velocidad.
     Vector2 dir;
     if (agent.hasTarget && distance(agent.position, agent.target) > world.tileSize * 0.5f) {
         dir = (agent.target - agent.position).normalized();
@@ -168,13 +176,13 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     else {
         return Steering();
     }
-    Vector2 side(-dir.y, dir.x);   // perpendicular to dir
+    Vector2 side(-dir.y, dir.x);   // perpendicular a dir
 
-    // 1. Is something in the way? Sample a few points ahead with three whiskers:
-    // the centre and both shoulders (+-radius sideways), so a corner that only
-    // the body's edge would clip is also seen.
+    // 1. Hay algo en medio? Se comprueban varios puntos por delante con tres
+    // bigotes: el centro y los dos hombros (+-radio de lado), asi tambien se ve
+    // una esquina que solo rozaria el borde del cuerpo.
     const int kSamples = 4;
-    int  hitX = 0, hitY = 0;   // the blocked tile that was found
+    int  hitX = 0, hitY = 0;   // la casilla bloqueada encontrada
     bool blocked = false;
     for (int i = 1; i <= kSamples && !blocked; ++i) {
         Vector2 ahead = agent.position + dir * (agent.radius + lookAhead_ * i / kSamples);
@@ -188,9 +196,9 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
         }
     }
     if (!blocked) {
-        // 1b. Nothing ahead, but already rubbing a wall (the crowd pushed us
-        // there)? Push straight off it; the velocity along the wall is kept,
-        // so the agent slides on instead of grinding along it.
+        // 1b. No hay nada delante, pero ya esta rozando un muro (lo ha empujado
+        // el grupo)? Se le aparta del muro; conserva la velocidad a lo largo
+        // del muro, asi sigue deslizando en vez de frenarse contra el.
         Vector2 away = wallPush(world, agent);
         if (away.lengthSquared() < 1e-6f) {
             return Steering();
@@ -198,15 +206,16 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
         return Steering(away * (agent.maxForce * 0.5f));
     }
 
-    // 2. Which way round? Pick a detour point built from fixed tiles, so the
-    // choice doesn't flicker frame to frame (that used to leave agents
-    // shaking on the spot against long walls).
-    //  - Wall (blocked neighbours in a row): go to one of its two ends (first
-    //    free tile each way), whichever makes the shorter trip to the target.
-    //    Once standing on that end, aim one tile further, past the corner on
-    //    the target's side, so the body clears the corner too.
-    //  - Single tile (a tree), or a wall hit end-on (walking along its line):
-    //    go round it to one side, 1.5 tiles out so the body clears it too.
+    // 2. Por donde rodear? Se elige un punto de rodeo hecho con casillas fijas,
+    // asi la decision no cambia de un frame a otro (antes los agentes se
+    // quedaban temblando contra los muros largos).
+    //  - Muro (casillas bloqueadas en fila): ir a uno de sus dos extremos
+    //    (primera casilla libre a cada lado), el que haga mas corto el camino
+    //    al objetivo. Al llegar al extremo, apuntar una casilla mas alla, pasada
+    //    la esquina por el lado del objetivo, para que el cuerpo tambien la pase.
+    //  - Casilla suelta (un arbol), o muro alcanzado de punta (caminando en su
+    //    misma direccion): rodearlo por un lado, a 1.5 casillas para que el
+    //    cuerpo tambien lo libre.
     Vector2 goal = agent.hasTarget ? agent.target : agent.position + dir * lookAhead_;
     float   tile = (float)world.tileSize;
     Vector2 centre = world.tileCenter(hitX, hitY);
@@ -215,11 +224,11 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     Vector2 axis = alongX ? Vector2(1.0f, 0.0f) : Vector2(0.0f, 1.0f);
     Vector2 across = alongX ? Vector2(0.0f, 1.0f) : Vector2(1.0f, 0.0f);
     int     ax = (int)axis.x, ay = (int)axis.y;
-    int     a = 1, b = 1;   // tiles from the hit tile to the first free one, each way
+    int     a = 1, b = 1;   // casillas desde la bloqueada hasta la primera libre, a cada lado
     while (a < 10 && !world.isWalkable(hitX + ax * a, hitY + ay * a)) ++a;
     while (b < 10 && !world.isWalkable(hitX - ax * b, hitY - ay * b)) ++b;
-    // End-on = we are already past one end of the wall (our position along
-    // its line is outside it), so its ends are behind us.
+    // De punta = ya hemos pasado uno de los extremos del muro (nuestra posicion
+    // a lo largo de su linea queda fuera de el), asi que sus extremos estan detras.
     Vector2 rel = agent.position - centre;
     float   t = (rel.x * axis.x + rel.y * axis.y) / tile;
     bool    endOn = t > a - 0.5f || t < -(b - 0.5f);
@@ -243,17 +252,19 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     Vector2 corner = (costA <= costB) ? cornerA : cornerB;
     Vector2 detour = (distance(agent.position, end) < tile * 0.75f) ? corner : end;
 
-    // 3. Head for that end at marching speed; once past it the way to the
-    // target is clear again and Seek/Arrive take over.
-    // Plus a push off any wall we are touching: the engine's collision checks
-    // 4 points of the body, so an agent can get wedged in a corner where every
-    // move towards the obstacle is refused; it has to step away from it first.
+    // 3. Ir hacia ese punto a velocidad de marcha; una vez pasado, el camino
+    // al objetivo vuelve a estar libre y Seek/Arrive toman el control.
+    // Mas un empujon para apartarse de cualquier muro que toque: la colision
+    // del motor comprueba 4 puntos del cuerpo, asi que un agente se puede quedar
+    // encajado en una esquina donde cualquier movimiento hacia el obstaculo se
+    // rechaza; primero tiene que alejarse de el.
     Vector2  away = wallPush(world, agent);
     Vector2  desired = ((detour - agent.position).normalized() + away).normalized() * agent.maxSpeed * 0.7f;
     Steering s = velocityMatch(agent, desired);
-    // Already moving the right way -> tiny force, and the PrioritizedList would
-    // skip us and let Seek pull the agent back into the wall. Keep a small push
-    // so this behaviour stays in charge until the obstacle is cleared.
+    // Si ya va en la direccion correcta la fuerza es minima, y la PrioritizedList
+    // se lo saltaria y el Seek volveria a llevar al agente contra el muro. Se
+    // mantiene un empuje pequeno para que este comportamiento siga mandando
+    // hasta pasar el obstaculo.
     float minForce = agent.maxForce * 0.1f;
     if (s.linear.length() < minForce) {
         s.linear = desired.normalized() * minForce;
@@ -262,13 +273,13 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
 }
 
 // ---------------------------------------------------------------------------
-// Composite
+// Composites
 // ---------------------------------------------------------------------------
 
 void CompositeBehavior::Add(SteeringPtr behavior, float weight)
 {
     if (!behavior || behavior.get() == this) {
-        return;   // null, or a composite containing itself (infinite recursion)
+        return;   // null, o un composite que se contiene a si mismo (recursion infinita)
     }
     children_.push_back({ std::move(behavior), weight });
 }
@@ -297,6 +308,7 @@ bool CompositeBehavior::SetWeight(const SteeringPtr& behavior, float weight)
 Steering WeightedBlending::GetSteering(const Agent& agent, const World& world) const
 {
     Steering result;
+    // Suma ponderada de todos los hijos (pueden ser hojas u otros composites).
     for (const Child& c : children_) {
         result += c.behavior->GetSteering(agent, world) * c.weight;
     }
@@ -306,6 +318,7 @@ Steering WeightedBlending::GetSteering(const Agent& agent, const World& world) c
 
 Steering PrioritizedList::GetSteering(const Agent& agent, const World& world) const
 {
+    // En orden de prioridad: el primero que no devuelve ~0 gana y no se mira el resto.
     for (const Child& c : children_) {
         Steering s = c.behavior->GetSteering(agent, world);
         if (!s.isZero(epsilon_)) {
