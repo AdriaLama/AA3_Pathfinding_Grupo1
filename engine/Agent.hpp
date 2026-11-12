@@ -18,11 +18,11 @@ class Agent
 public:
     Vector2 position;                 // world-space position
     Vector2 velocity;                 // world-space velocity (units / second)
-    // WATCH OUT: tuned relative to World::tileSize (currently 64 units/tile).
-    // Keep these proportional to tileSize so behaviour (tiles/second, tiles
-    // of radius) stays the same if the tile size ever changes again.
-    float   maxSpeed = 400.0f;        // maximum speed (units / second)
-    float   maxForce = 2800.0f;       // maximum steering acceleration (units / second^2)
+    // Constantes del agente (diapositivas C01/C03): Max_Speed, Max_Force y Mass.
+    // Ajustadas a World::tileSize (64 unidades por casilla).
+    float   maxSpeed = 280.0f;        // Max_Speed: velocidad de marcha (unidades / segundo)
+    float   maxForce = 1120.0f;       // Max_Force (unidades / segundo^2)
+    float   mass = 1.0f;              // Mass
     float   radius = 16.0f;         // body radius, for later collision / arrival
     float   heading = 0.0f;          // facing angle in radians (derived from velocity)
 
@@ -53,12 +53,12 @@ public:
     // vuelve a 1.25 * arrivalRadius, asi un agente justo en el borde no parpadea
     // entre los dos. Efecto: actualiza el flag privado.
     void selectSteering();
-    // La aceleracion que pide el comportamiento activo, recortada a maxForce.
-    // Salida: fuerza (unidades / segundo^2), sin efectos. Sin comportamiento
-    // devuelve (0,0).
+    // SteeringForce = CalculateSteeringForce(...): la fuerza que pide el
+    // comportamiento activo. Sin comportamiento devuelve (0,0).
     Vector2 computeSteering(const World& world) const;
-    // Aplica `force` durante dt segundos: velocidad, posicion (con colision
-    // contra casillas) y orientacion. Solo modifica este agente.
+    // Update Loop de las diapositivas: aplica `force` durante dt segundos
+    // (aceleracion, velocidad, posicion con colision contra casillas y
+    // orientacion). Solo modifica este agente.
     // CUIDADO: los demas agentes solo se leen en computeSteering, asi que hay
     // que llamar a computeSteering para TODOS primero e integrar despues (como
     // hace World::update); si no, ven vecinos a medio actualizar.

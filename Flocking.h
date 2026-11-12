@@ -4,78 +4,36 @@
 
 class Agent;
 
-// ARCHIVO: flocking en formacion de batalla construido con la jerarquia de la
-// tarea 2 - AA1, tarea 3.
-// ENCAJE: World::update da a cada agente sin comportamiento propio el
-// ArmySteering de abajo, y Agent cambia entre sus dos comportamientos al
-// acercarse al objetivo (ver Agent::selectSteering). Todo aqui es composicion
-// de clases de SteeringBehaviors.h, sin matematicas de steering nuevas.
+// ARCHIVO: el arbol de steering behaviors del ejercito (tareas 3 y 4).
 //
-// Referente: Total War. Un regimiento se mueve como un bloque compacto: los
-// soldados mantienen la misma distancia (Separacion), miran y marchan en la
-// misma direccion al mismo ritmo (Alineamiento), los rezagados se reincorporan
-// al bloque (Cohesion), y todo el bloque va al punto clicado a paso de marcha
-// y frena a la vez al llegar (Seek -> Arrive).
+// Referente: Total War. Un regimiento se mueve como un bloque: los soldados
+// mantienen la distancia (Separation), van juntos hacia el centro del grupo
+// (Cohesion), marchan en la misma direccion (Alignment) y todo el bloque va
+// al punto clicado y frena al llegar (Seek -> Arrive).
 //
-// El arbol que monta makeMarch (makeArrival es igual con Arrive en vez de Seek):
+// Arbol (Prioritized Weighted Sum de la diapositiva C03, por grupos):
 //   PrioritizedList
-//     1. ObstacleAvoidance                rodear arboles/bloques/muros (tarea 4)
-//     2. Separation(overlapRadius)        emergencia: solo cuerpos que se solapan
-//     3. WeightedBlending
-//          WeightedBlending (flocking)    Separacion + Alineamiento + Cohesion
-//          Seek                           el hueco del agente (agent.target)
+//     Grupo 1: ObstacleAvoidance                         (esquivar obstaculos)
+//     Grupo 2: Separation de emergencia                  (cuerpos tocandose)
+//     Grupo 3: Flocking + Seek (o Arrive al llegar)      (movimiento normal)
 //
-// AMPLIAR: para reajustar el ejercito, cambia los numeros de
-// FlockingParams::forTileSize / ArmyParams::forTileSize (Flocking.cpp); los
-// radios van en casillas, asi siguen a World::tileSize.
+// Flocking = WeightedBlending(Separation, Cohesion, Alignment) * K_MAX_FLOCKING_FORCE
 
-struct FlockingParams
-{
-    float separationRadius;   // unidades del mundo
-    float alignmentRadius;
-    float cohesionRadius;
-    float separationWeight;
-    float alignmentWeight;
-    float cohesionWeight;
+// [Tarea 3] Flocking como composite de Separation, Cohesion y Alignment.
+// withCohesion = false al llegar: cada soldado va a su hueco y la cohesion
+// solo apretaria el bloque.
+SteeringPtr makeFlocking(float tileSize, bool withCohesion);
 
-    static FlockingParams forTileSize(float tileSize);
-};
-
-// Separacion + Alineamiento + Cohesion como un WeightedBlending (el flock de la tarea 3).
-SteeringPtr makeFlocking(const FlockingParams& params);
-
-struct ArmyParams
-{
-    FlockingParams flocking;
-    float flockWeight;         // peso de todo el flock en la mezcla final
-    float goalWeight;          // peso de Seek / Arrive en la mezcla final
-    float cruiseSpeedFactor;   // fraccion de agent.maxSpeed a la que marcha el ejercito
-    float arrivalSlowRadius;   // Arrive empieza a frenar aqui
-    float arrivalStopRadius;   // Arrive quiere velocidad cero dentro de este radio
-    float arrivalSwitchRadius; // distancia al objetivo a la que Seek se cambia por Arrive
-    float overlapRadius;       // radio de la separacion de emergencia (cuerpos tocandose)
-    float overlapEpsilon;      // la emergencia manda cuando su fuerza supera esto (u/s^2)
-    float obstacleLookAhead;   // cuanto mira por delante ObstacleAvoidance (tarea 4)
-
-    static ArmyParams forTileSize(float tileSize);
-};
-
-// Flock + Seek (marchando hacia el objetivo).
-SteeringPtr makeMarch(const ArmyParams& params);
-// Flock + Arrive (acercandose al objetivo y parando en el).
-SteeringPtr makeArrival(const ArmyParams& params);
-
-// La pareja de comportamientos entre los que cambia un soldado. Una sola
-// instancia se comparte entre todo el ejercito (los comportamientos no guardan
-// estado por agente).
+// [Tarea 2] Los dos arboles de un soldado: march (con Seek) para cuando esta
+// lejos del objetivo y arrival (con Arrive) para cuando esta cerca.
+// Se comparten entre todo el ejercito.
 struct ArmySteering
 {
     SteeringPtr march;
     SteeringPtr arrival;
-    float       switchRadius = 0.0f;
+    float       switchRadius = 0.0f;   // distancia a la que se pasa de Seek a Arrive
 
     static ArmySteering make(float tileSize);
-    // Da a `agent` estos comportamientos (sustituye los que tuviera).
     void applyTo(Agent& agent) const;
 };
 

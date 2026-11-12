@@ -13,14 +13,16 @@ namespace {
     // Summary: whether a body of `radius`, centred at `center`, is clear of
     // blocked tiles. Inputs: world (read-only), center/radius in world units.
     // Output: bool; no side effects. Errors: none.
-    // WATCH OUT: checked at 4 edge points, not the whole circle, so the agent
-    // can't corner-cut through a blocked tile's edge on a diagonal move - don't
-    // reduce these points without re-checking that guarantee still holds.
+    // Se comprueban 8 puntos del borde del cuerpo (4 ejes + 4 diagonales).
+    // Con solo los 4 de los ejes, un agente podia meterse en la esquina de una
+    // casilla bloqueada y quedarse encajado sin poder moverse.
     bool canOccupy(const World& world, const Vector2& center, float radius)
     {
-        const Vector2 offsets[4] = {
+        float d = radius * 0.7071f;
+        const Vector2 offsets[8] = {
             Vector2(radius, 0.0f), Vector2(-radius, 0.0f),
             Vector2(0.0f, radius), Vector2(0.0f, -radius),
+            Vector2(d, d), Vector2(d, -d), Vector2(-d, d), Vector2(-d, -d),
         };
         for (const Vector2& off : offsets) {
             Vector2 p = center + off;
@@ -68,13 +70,19 @@ Vector2 Agent::computeSteering(const World& world) const
     if (!active) {
         return Vector2(0.0f, 0.0f);
     }
-    return active->GetSteering(*this, world).linear.truncated(maxForce);
+    return active->GetSteering(*this, world).linear;
 }
 
 void Agent::integrate(float dt, const World& world, const Vector2& force)
 {
-    Vector2 acceleration = force.truncated(maxForce);
-    velocity = (velocity + acceleration * dt).truncated(maxSpeed);
+    // Update Loop (C01/C03):
+    //   Acceleration = SteeringForce / Mass;
+    //   Velocity = Velocity + Acceleration * deltaTime;
+    //   Velocity = Truncate(Velocity, Max_Speed);
+    //   Position = Position + Velocity * deltaTime;   (mas abajo, con colision)
+    Vector2 acceleration = force / mass;
+    velocity = velocity + acceleration * dt;
+    velocity = velocity.truncated(maxSpeed);
 
     if (velocity.lengthSquared() < kRestSpeed * kRestSpeed &&
         acceleration.lengthSquared() < (kRestForceFraction * maxForce) * (kRestForceFraction * maxForce)) {
@@ -82,8 +90,9 @@ void Agent::integrate(float dt, const World& world, const Vector2& force)
         return;
     }
 
-    // Se mueve un eje cada vez para que el agente se deslice por el borde de una
-    // casilla bloqueada en vez de pararse en seco; el eje bloqueado pierde su velocidad.
+    // Position = Position + Velocity * deltaTime, un eje cada vez (parte del
+    // framework): asi el agente se desliza por el borde de una casilla bloqueada
+    // en vez de pararse en seco; el eje bloqueado pierde su velocidad.
     Vector2 delta = velocity * dt;
     Vector2 candidate = position;
     candidate.x += delta.x;

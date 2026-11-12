@@ -1,98 +1,96 @@
-// ARCHIVO: flocking en formacion de batalla (implementacion) - AA1, tarea 3.
-// ENCAJE: la estructura y el referente (Total War) estan en Flocking.h.
+// ARCHIVO: el arbol de steering behaviors del ejercito (implementacion).
 #include "Flocking.h"
 #include "Engine/Agent.hpp"
 
-// [Tarea 3] Parametros del flocking ajustados para que parezca una formacion:
-// separacion fuerte (huecos regulares), alineamiento medio, cohesion suave.
-FlockingParams FlockingParams::forTileSize(float tile)
-{
-    FlockingParams p;
-    p.separationRadius = tile * 1.0f;   // distancia preferida entre soldados
-    p.alignmentRadius = tile * 3.0f;   // de quienes copian la direccion
-    p.cohesionRadius = tile * 6.0f;   // grande: el bloque no debe partirse en dos
-    p.separationWeight = 1.6f;
-    p.alignmentWeight = 0.6f;
-    p.cohesionWeight = 0.4f;
-    return p;
-}
+// ---------------------------------------------------------------------------
+// Constantes (nombres de las diapositivas). Las distancias van en casillas.
+// ---------------------------------------------------------------------------
 
-// [Tarea 3] Flocking = WeightedBlending(Separacion, Alineamiento, Cohesion).
-SteeringPtr makeFlocking(const FlockingParams& params)
-{
-    auto flock = std::make_shared<WeightedBlending>();
-    flock->Add(std::make_shared<Separation>(params.separationRadius), params.separationWeight);
-    flock->Add(std::make_shared<Alignment>(params.alignmentRadius), params.alignmentWeight);
-    flock->Add(std::make_shared<Cohesion>(params.cohesionRadius), params.cohesionWeight);
-    return flock;
-}
+// [Tarea 3] Pesos del flocking (C02). Consejo de la diapositiva:
+// K_SEPARATION_FORCE > K_COHESION_FORCE > K_ALIGNMENT_FORCE
+const float K_SEPARATION_FORCE = 2.0f;
+const float K_COHESION_FORCE = 0.6f;
+const float K_ALIGNMENT_FORCE = 0.4f;
+// flockingForce *= K_MAX_FLOCKING_FORCE (unidades / segundo^2)
+const float K_MAX_FLOCKING_FORCE = 500.0f;
 
-ArmyParams ArmyParams::forTileSize(float tile)
+// NEIGHBOR_RADIUS de cada regla, en casillas
+const float SEPARATION_RADIUS = 0.7f;   // menor que el hueco de la formacion (1 casilla)
+const float COHESION_RADIUS = 6.0f;     // grande: el bloque no se parte
+const float ALIGNMENT_RADIUS = 3.0f;
+
+// [Tarea 2] Fuerza minima para que un grupo de la PrioritizedList mande
+const float K_PRIORITY_THRESHOLD = 50.0f;
+
+// Separacion de emergencia: cuando dos cuerpos casi se tocan
+const float EMERGENCY_RADIUS = 0.6f;               // casillas (los cuerpos miden 0.5)
+const float K_EMERGENCY_SEPARATION_FORCE = 1000.0f;
+
+// [Tarea 4] Obstacle Avoidance
+const float AVOIDANCE_LOOKAHEAD = 1.5f;   // casillas: largo del ray cast
+const float AVOIDANCE_DISTANCE = 1.0f;    // casillas: avoidTarget sobre la normal
+
+// [Tarea 4] Arrive
+const float SLOWING_RADIUS = 4.0f;        // casillas: empieza a frenar
+const float ARRIVE_SWITCH_RADIUS = 5.0f;  // casillas: se cambia Seek por Arrive
+
+// ---------------------------------------------------------------------------
+
+SteeringPtr makeFlocking(float tile, bool withCohesion)
 {
-    ArmyParams p;
-    p.flocking = FlockingParams::forTileSize(tile);
-    p.flockWeight = 1.0f;
-    p.goalWeight = 1.0f;
-    p.cruiseSpeedFactor = 0.7f;          // marcha, no carrera
-    p.arrivalSlowRadius = tile * 4.0f;
-    p.arrivalStopRadius = tile * 0.5f;
-    p.arrivalSwitchRadius = tile * 5.0f;
-    p.overlapRadius = tile * 0.7f;       // los cuerpos miden 0.5 casillas: reaccionar justo antes de tocarse
-    p.overlapEpsilon = 140.0f;
-    p.obstacleLookAhead = tile * 1.5f;
-    return p;
+    // flockingForce = separationDirection * K_SEPARATION_FORCE
+    //               + cohesionDirection   * K_COHESION_FORCE
+    //               + alignmentDirection  * K_ALIGNMENT_FORCE;
+    // flockingForce *= K_MAX_FLOCKING_FORCE;
+    auto flocking = std::make_shared<WeightedBlending>(K_MAX_FLOCKING_FORCE);
+    flocking->Add(std::make_shared<Separation>(SEPARATION_RADIUS * tile), K_SEPARATION_FORCE);
+    if (withCohesion)
+        flocking->Add(std::make_shared<Cohesion>(COHESION_RADIUS * tile), K_COHESION_FORCE);
+    flocking->Add(std::make_shared<Alignment>(ALIGNMENT_RADIUS * tile), K_ALIGNMENT_FORCE);
+    return flocking;
 }
 
 namespace {
 
-    // Esqueleto comun de makeMarch / makeArrival: solo cambia el comportamiento de objetivo.
-    // [Tareas 2-4] Arbol del ejercito:
-    //   PrioritizedList( Obstaculos, Separacion de emergencia,
-    //                    WeightedBlending(Flocking, Seek o Arrive) )
-    SteeringPtr makeArmyBehaviour(const ArmyParams& params, SteeringPtr goal)
+    // [Tareas 2-4] Monta el arbol completo. Solo cambia el comportamiento de
+    // objetivo (Seek o Arrive) y si el flocking lleva cohesion.
+    SteeringPtr makeArmyBehaviour(float tile, SteeringPtr goal, bool withCohesion)
     {
-        auto blend = std::make_shared<WeightedBlending>();
-        blend->Add(makeFlocking(params.flocking), params.flockWeight);
-        blend->Add(std::move(goal), params.goalWeight);
+        // Grupo 1: esquivar obstaculos
+        auto avoidGroup = std::make_shared<WeightedBlending>();
+        avoidGroup->Add(std::make_shared<ObstacleAvoidance>(AVOIDANCE_LOOKAHEAD * tile,
+            AVOIDANCE_DISTANCE * tile));
 
-        auto root = std::make_shared<PrioritizedList>(params.overlapEpsilon);
-        root->Add(std::make_shared<ObstacleAvoidance>(params.obstacleLookAhead));   // maxima prioridad
-        root->Add(std::make_shared<Separation>(params.overlapRadius));
-        root->Add(blend);
+        // Grupo 2: separacion de emergencia
+        auto emergencyGroup = std::make_shared<WeightedBlending>();
+        emergencyGroup->Add(std::make_shared<Separation>(EMERGENCY_RADIUS * tile),
+            K_EMERGENCY_SEPARATION_FORCE);
+
+        // Grupo 3: movimiento normal = flocking + Seek/Arrive
+        auto moveGroup = std::make_shared<WeightedBlending>();
+        moveGroup->Add(makeFlocking(tile, withCohesion));
+        moveGroup->Add(goal);
+
+        // Prioritized Weighted Sum: manda el primer grupo con fuerza significativa
+        auto root = std::make_shared<PrioritizedList>(K_PRIORITY_THRESHOLD);
+        root->Add(avoidGroup);
+        root->Add(emergencyGroup);
+        root->Add(moveGroup);
         return root;
     }
 
 } // namespace
 
-// [Tarea 4] Lejos del objetivo: flocking + Seek.
-SteeringPtr makeMarch(const ArmyParams& params)
+ArmySteering ArmySteering::make(float tile)
 {
-    return makeArmyBehaviour(params, std::make_shared<Seek>(params.cruiseSpeedFactor));
-}
-
-// [Tarea 4] Cerca del objetivo: flocking + Arrive.
-SteeringPtr makeArrival(const ArmyParams& armyParams)
-{
-    // Al llegar, cada agente va a su propio hueco de la formacion, asi que la
-    // cohesion solo apretaria el bloque y lo haria vibrar: se desactiva.
-    ArmyParams params = armyParams;
-    params.flocking.cohesionWeight = 0.0f;
-    return makeArmyBehaviour(params, std::make_shared<Arrive>(params.arrivalSlowRadius,
-        params.arrivalStopRadius,
-        params.cruiseSpeedFactor));
-}
-
-ArmySteering ArmySteering::make(float tileSize)
-{
-    ArmyParams params = ArmyParams::forTileSize(tileSize);
     ArmySteering s;
-    s.march = makeMarch(params);
-    s.arrival = makeArrival(params);
-    s.switchRadius = params.arrivalSwitchRadius;
+    s.march = makeArmyBehaviour(tile, std::make_shared<Seek>(), true);
+    s.arrival = makeArmyBehaviour(tile, std::make_shared<Arrive>(SLOWING_RADIUS * tile), false);
+    s.switchRadius = ARRIVE_SWITCH_RADIUS * tile;
     return s;
 }
 
-// [Tarea 2] Cada agente recibe los dos arboles; Agent::selectSteering elige uno u otro.
+// [Tarea 2] Cada soldado recibe los dos arboles; Agent::selectSteering elige uno u otro.
 void ArmySteering::applyTo(Agent& agent) const
 {
     agent.steering = march;
