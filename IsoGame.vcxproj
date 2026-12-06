@@ -87,6 +87,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Benchmark.cpp" />
     <ClCompile Include="Flocking.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="core\deltatimer.cpp" />
@@ -103,9 +104,11 @@
     <ClCompile Include="engine\Game.cpp" />
     <ClCompile Include="engine\MapLoader.cpp" />
     <ClCompile Include="engine\World.cpp" />
+    <ClCompile Include="Pathfinding.cpp" />
     <ClCompile Include="SteeringBehaviors.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Benchmark.hpp" />
     <ClInclude Include="core\deltatimer.hpp" />
     <ClInclude Include="core\initclose.hpp" />
     <ClInclude Include="core\logger.hpp" />
@@ -123,6 +126,7 @@
     <ClInclude Include="engine\Vector2.hpp" />
     <ClInclude Include="engine\World.hpp" />
     <ClInclude Include="engine\WorldObject.hpp" />
+    <ClInclude Include="Pathfinding.hpp" />
     <ClInclude Include="SteeringBehaviors.h" />
   </ItemGroup>
   <ItemGroup>

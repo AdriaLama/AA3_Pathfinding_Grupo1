@@ -21,38 +21,6 @@
 
 namespace {
 
-    // DEMO ONLY — shows off the influence-map overlay (F1); it isn't a real AI
-    // signal: paints a radial gradient into `agent`'s own influence map, centred
-    // on (centerX, centerY) - max (+1) there, fading smoothly out to min (-1) at
-    // the map's far corners, like a source of influence radiating out and
-    // decaying with distance (the classic textbook picture of what this overlay
-    // is for). Influence maps are per-agent (Agent::setInfluence), so each agent
-    // can show a different picture; press F1 to see it, and (with more than one
-    // agent) Left/Right to cycle whose map is drawn. Replace this with values
-    // computed by your own AI code.
-    void paintDemoInfluence(World& world, Agent& agent, int centerX, int centerY)
-    {
-        agent.initInfluence(world);
-        int mapW = world.widthTiles;
-        int mapH = world.heightTiles;
-        float maxDist = 0.0f;
-        for (int cx : { 0, mapW - 1 }) {
-            for (int cy : { 0, mapH - 1 }) {
-                float dx = (float)(cx - centerX);
-                float dy = (float)(cy - centerY);
-                maxDist = std::max(maxDist, std::sqrt(dx * dx + dy * dy));
-            }
-        }
-        for (int y = 0; y < mapH; ++y) {
-            for (int x = 0; x < mapW; ++x) {
-                float dx = (float)(x - centerX);
-                float dy = (float)(y - centerY);
-                float t = std::min(std::sqrt(dx * dx + dy * dy) / maxDist, 1.0f);   // 0 at centre, 1 at the far corners
-                agent.setInfluence(x, y, 1.0f - 2.0f * t);                          // +1 at centre -> -1 at the edges
-            }
-        }
-    }
-
     // Nudges (tileX, tileY) to the nearest walkable tile if it's blocked (e.g. a
     // demo spawn point that happens to land on a tree) - searches outward ring
     // by ring so it finds the closest opening rather than a fixed direction.
@@ -75,6 +43,40 @@ namespace {
                     }
                 }
             }
+        }
+    }
+
+    // Coloca al ejercito: un soldado en el centro (el lider, indice 0) y
+    // reclutas neutrales repartidos por el mapa. Game la llama tras cada loadMap.
+    void spawnAgents(World& world)
+    {
+        world.agents.clear();
+
+        int tileX = world.widthTiles / 2;
+        int tileY = world.heightTiles / 2;
+        nudgeOffBlockedTile(world, tileX, tileY);
+        {
+            Agent agent;
+            agent.position = world.tileCenter(tileX, tileY);
+            agent.initInfluence(world);      // a 0; lo rellena el pathfinding
+            world.agents.push_back(agent);   // indice 0 = el jugador / lider
+        }
+
+        const float kRecruitSpots[][2] = {
+            { 0.15f, 0.15f },{ 0.85f, 0.15f },{ 0.15f, 0.85f },
+            { 0.85f, 0.85f },{ 0.50f, 0.88f },
+            { 0.30f, 0.50f },{ 0.70f, 0.50f },{ 0.50f, 0.20f },
+            { 0.50f, 0.25f },{ 0.10f, 0.80f }
+        };
+        for (const auto& spot : kRecruitSpots) {
+            int rx = (int)(world.widthTiles * spot[0]);
+            int ry = (int)(world.heightTiles * spot[1]);
+            nudgeOffBlockedTile(world, rx, ry);
+            Agent agent;
+            agent.recruited = false;
+            agent.position = world.tileCenter(rx, ry);
+            agent.initInfluence(world);
+            world.agents.push_back(agent);
         }
     }
 
@@ -118,52 +120,15 @@ int main(int argc, char* argv[])
     Logger::Instance()->setLoggerDirectory("logs");
     Logger::Instance()->deleteLog("runlog.txt");
 
-    const char* kMapPath = "data/maps/demo.map";
-    warnIfAssetsMissing(kMapPath);
+    // [AA3] Mapa inicial; con 5 / 6 / 7 se cambia en caliente (ver Game::processInput).
+    const std::string kInitialMap = "data/maps/aa3_open.map";
+    warnIfAssetsMissing(kInitialMap);
 
     initSDL((char*)"IsoEngine - AI Sandbox", !wantsWindowed(argc, argv));
 
-    // Build the runtime from a data-driven map (size + trees/blocks) ...
-    Game game(kMapPath, TILE_SIZE);
-
-    // ... place a few agents near the middle of the map, close enough
-    // together to demo Left/Right agent-cycling at a glance - Click sets
-    // the *selected* agent's target (Left/Right picks which one, Click
-    // moves it), and each gets its own personalised influence map, centred
-    // on its own spawn tile, so F1 visibly shows a different overlay
-    // per agent too.
-    // EXTEND: add/move agents here - push_back as many as you like, give
-    // each a distinct position.x/y (world units - see World::tileCenter),
-    // and optionally its own maxSpeed/radius/influence map.
-    int centerX = game.world().widthTiles / 2;
-    int centerY = game.world().heightTiles / 2;
-    // Un unico soldado al principio, en el centro: el resto hay que reclutarlos.
-    {
-        int tileX = centerX, tileY = centerY;
-        nudgeOffBlockedTile(game.world(), tileX, tileY);
-        Agent agent;
-        agent.position = game.world().tileCenter(tileX, tileY);
-        paintDemoInfluence(game.world(), agent, tileX, tileY);
-        game.world().agents.push_back(agent);   // indice 0 = el jugador
-    }
-
-    // 5 reclutas neutrales repartidos por el mapa (fracciones del tamano).
-    const float kRecruitSpots[][2] = {
-        { 0.15f, 0.15f }, { 0.85f, 0.15f }, { 0.15f, 0.85f },
-        { 0.85f, 0.85f }, { 0.50f, 0.88f },
-        { 0.30f, 0.50f }, { 0.70f, 0.50f }, { 0.50f, 0.20f },
-        { 0.50f, 0.25f }, { 0.10f, 0.80f }
-    };
-    for (const auto& spot : kRecruitSpots) {
-        int tileX = (int)(game.world().widthTiles * spot[0]);
-        int tileY = (int)(game.world().heightTiles * spot[1]);
-        nudgeOffBlockedTile(game.world(), tileX, tileY);
-        Agent agent;
-        agent.recruited = false;
-        agent.position = game.world().tileCenter(tileX, tileY);
-        paintDemoInfluence(game.world(), agent, tileX, tileY);
-        game.world().agents.push_back(agent);
-    }
+    Game game(kInitialMap, TILE_SIZE);
+    game.setSpawnCallback(spawnAgents);   // para los cambios de mapa (5/6/7)
+    spawnAgents(game.world());            // colocacion inicial
     game.centerCameraOn(game.world().agents[0].position);
 
     // ... and run. Move the mouse; the agents seek the tile under it,
