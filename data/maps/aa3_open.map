@@ -1,0 +1,36 @@
+# AA3 — camp obert (tasques 1 i 4): pocs obstacles, arbres escampats i
+# dos boscos petits. El centre (casella 32, 32) és lliure per a l'exèrcit.
+
+size 64 64
+
+# arbres escampats
+tree 8 10
+tree 15 52
+tree 22 6
+tree 27 44
+tree 40 12
+tree 44 50
+tree 52 30
+tree 56 8
+tree 58 56
+tree 12 34
+
+# bosc del nord-oest
+tree 16 18
+tree 18 17
+tree 17 20
+tree 20 19
+tree 19 22
+tree 21 21
+
+# bosc del sud-est
+tree 46 40
+tree 48 41
+tree 47 43
+tree 50 42
+tree 49 45
+tree 51 44
+
+# dues tanques curtes
+repeat 4 1 0 tile 5 36 22
+repeat 4 0 1 tile 5 24 30

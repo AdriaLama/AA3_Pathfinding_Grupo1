@@ -1,0 +1,23 @@
+# AA3 — trampa en U (tasques 1 i 3): una U gran oberta cap al centre del
+# mapa, on comença l'exèrcit. Si l'objectiu és darrere la U (p. ex. la
+# casella 54, 33), els steering behaviors sols hi queden encallats; cal
+# pathfinding per rodejar-la. Una segona U, més petita, s'obre cap al nord.
+
+size 64 64
+
+# U gran: fons a x = 46, braços cap a l'oest (oberta cap al centre)
+repeat 23 0 1 block 46 22
+repeat 8 1 0 block 38 22
+repeat 8 1 0 block 38 44
+
+# U petita: fons a y = 54, braços cap al nord
+repeat 11 1 0 block 10 54
+repeat 6 0 1 block 10 48
+repeat 6 0 1 block 20 48
+
+# alguns arbres
+tree 12 12
+tree 26 8
+tree 54 14
+tree 56 52
+tree 30 56

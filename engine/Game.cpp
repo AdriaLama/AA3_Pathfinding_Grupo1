@@ -6,6 +6,7 @@
 #include "Game.hpp"
 #include "DebugDraw.hpp"
 #include "MapLoader.hpp"
+#include "Benchmark.hpp"
 #include "../core/renderer.hpp"
 #include "../core/texture.hpp"
 #include "../core/deltatimer.hpp"
@@ -189,12 +190,39 @@ Game::Game(int mapWidthTiles, int mapHeightTiles, int tileSize)
 
 Game::Game(const std::string& mapPath, int tileSize)
 {
+    currentMapPath_ = mapPath;
     MapData map;
     loadMapFile(mapPath, map);   // on failure: defaults (64x64, no objects)
     init(map.width, map.height, tileSize);
     for (const MapObjectSpec& spec : map.objects) {
         world_.addObject(spec.type, spec.tileX, spec.tileY, spec.tileIndex);
     }
+}
+
+void Game::loadMap(const std::string& mapPath)
+{
+    MapData map;
+    if (!loadMapFile(mapPath, map)) {
+        Logger::Instance()->writeToLog("[AA3] no se pudo cargar el mapa: " + mapPath, "runlog.txt");
+        return;   // se queda el mapa actual
+    }
+    int tileSize = world_.tileSize;   // el valor ya "halved" por isoMapCreateEmptyMap
+    world_ = World(map.width, map.height, tileSize);
+    for (const MapObjectSpec& spec : map.objects) {
+        world_.addObject(spec.type, spec.tileX, spec.tileY, spec.tileIndex);
+    }
+    if (spawnCallback_) {
+        spawnCallback_(world_);
+    }
+    currentMapPath_ = mapPath;
+    // El plan anterior era de otro mapa.
+    hasPlan_ = false;
+    lastPath_ = PathResult();
+    selectedAgentIndex_ = 0;
+    if (!world_.agents.empty()) {
+        centerCameraOn(world_.agents[0].position);
+    }
+    Logger::Instance()->writeToLog("[AA3] mapa cargado: " + mapPath, "runlog.txt");
 }
 
 void Game::init(int mapWidthTiles, int mapHeightTiles, int tileSize)
@@ -642,6 +670,95 @@ void Game::updateMouseTarget()
     }
 }
 
+// [AA3 T1] Planifica desde el lider (agents[0]) hasta la casilla bajo el raton.
+void Game::planPathToMouse()
+{
+    if (world_.agents.empty()) {
+        return;
+    }
+    int mouseX, mouseY;
+    SDL_GetMouseState(&mouseX, &mouseY);
+    Vector2 worldPos = screenToWorld(mouseX, mouseY);
+    if (worldPos.x < 0.0f || worldPos.y < 0.0f) {
+        return;   // worldToTile trunca hacia cero: evita que -0.3 cuente como casilla 0
+    }
+    int goalX, goalY, startX, startY;
+    world_.worldToTile(worldPos, goalX, goalY);
+    world_.worldToTile(world_.agents[0].position, startX, startY);
+    if (!world_.isWalkable(goalX, goalY)) {
+        Logger::Instance()->writeToLog("[AA3] destino no caminable, ignorado", "runlog.txt");
+        return;
+    }
+    runPlan(TileCoord(startX, startY), TileCoord(goalX, goalY));
+}
+
+void Game::runPlan(TileCoord start, TileCoord goal)
+{
+    PathOptions options;
+    options.recordExploration = true;   // para pintar el orden de exploracion
+    lastPath_ = findPath(world_, pathAlgorithm_, start, goal, options);
+    planStart_ = start;
+    planGoal_ = goal;
+    hasPlan_ = true;
+    paintExploration(lastPath_);
+
+    char buf[256];
+    std::snprintf(buf, sizeof(buf),
+        "[AA3] %s (%d,%d)->(%d,%d): %s | coste %.2f | nodos %d | %.1f us",
+        algorithmName(pathAlgorithm_), start.x, start.y, goal.x, goal.y,
+        lastPath_.found ? "camino encontrado" : "SIN camino",
+        lastPath_.cost, lastPath_.nodesExplored, lastPath_.timeUs);
+    Logger::Instance()->writeToLog(buf, "runlog.txt");
+    std::printf("%s\n", buf);
+}
+
+void Game::setAlgorithm(PathAlgorithm a)
+{
+    pathAlgorithm_ = a;
+    if (hasPlan_) {
+        runPlan(planStart_, planGoal_);   // misma pareja, otro algoritmo
+    }
+    else {
+        Logger::Instance()->writeToLog(std::string("[AA3] algoritmo: ") + algorithmName(a), "runlog.txt");
+    }
+}
+
+// Mapa de influencia del lider: explorados en (0.15 .. 1] segun el orden
+// (el primero expandido es el mas intenso) y el camino final en -1 (azul).
+void Game::paintExploration(const PathResult& result)
+{
+    if (world_.agents.empty()) {
+        return;
+    }
+    Agent& leader = world_.agents[0];
+    leader.initInfluence(world_);   // pone todo a 0
+
+    const int n = (int)result.explorationOrder.size();
+    for (int i = 0; i < n; ++i) {
+        float v = 1.0f - 0.85f * (float)i / (float)std::max(1, n - 1);
+        leader.setInfluence(result.explorationOrder[i].x, result.explorationOrder[i].y, v);
+    }
+    for (const TileCoord& t : result.path) {
+        leader.setInfluence(t.x, t.y, -1.0f);
+    }
+}
+
+// [AA3 T1] Tecla B: benchmark de los 4 algoritmos sobre el mapa cargado.
+void Game::runBenchmark()
+{
+    // Nombre del mapa = nombre del archivo sin carpeta ni extension.
+    std::string name = currentMapPath_;
+    std::string::size_type slash = name.find_last_of("/\\");
+    if (slash != std::string::npos) name = name.substr(slash + 1);
+    std::string::size_type dot = name.find_last_of('.');
+    if (dot != std::string::npos) name = name.substr(0, dot);
+
+    Logger::Instance()->writeToLog("[AA3] benchmark en curso: " + name, "runlog.txt");
+    std::string table = runPathfindingBenchmark(world_, name);
+    std::printf("%s\n", table.c_str());
+    Logger::Instance()->writeToLog("[AA3] benchmark terminado: logs/benchmark_" + name + ".md", "runlog.txt");
+}
+
 void Game::processInput()
 {
     // EXTEND: new keybinding? Add an `else if` below matching the pattern
@@ -713,6 +830,36 @@ void Game::processInput()
             else if (event.wheel.y < 0) {
                 isoEngineZoomOut(iso_);
             }
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_P) {
+            setAlgorithm(nextAlgorithm(pathAlgorithm_));
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_1) {
+            setAlgorithm(PathAlgorithm::BFS);
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_2) {
+            setAlgorithm(PathAlgorithm::Dijkstra);
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_3) {
+            setAlgorithm(PathAlgorithm::Greedy);
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_4) {
+            setAlgorithm(PathAlgorithm::AStar);
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_5) {
+            loadMap("data/maps/aa3_open.map");
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_6) {
+            loadMap("data/maps/aa3_maze.map");
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_7) {
+            loadMap("data/maps/aa3_utrap.map");
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_B) {
+            runBenchmark();
+        }
+        else if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT) {
+            planPathToMouse();
         }
         else if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
             // Set the steering target on click, not continuously on hover.
