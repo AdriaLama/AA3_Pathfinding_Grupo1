@@ -7,6 +7,7 @@
 #include "DebugDraw.hpp"
 #include "MapLoader.hpp"
 #include "Benchmark.hpp"
+#include "TspBenchmark.hpp"
 #include "../core/renderer.hpp"
 #include "../core/texture.hpp"
 #include "../core/deltatimer.hpp"
@@ -18,6 +19,7 @@
 #include <cstdio>
 #include <vector>
 #include <algorithm>
+#include <sstream>
 
 namespace {
 
@@ -194,8 +196,24 @@ Game::Game(const std::string& mapPath, int tileSize)
     MapData map;
     loadMapFile(mapPath, map);   // on failure: defaults (64x64, no objects)
     init(map.width, map.height, tileSize);
+    addMapObjects(map);
+}
+
+// [AA3 T2] Coloca los objetos del mapa. Las banderas son "tile 0 x y": World::addObject
+// las bloquearia como cualquier objeto, pero son puntos de paso, asi que se
+// desbloquean y se guardan en flags_.
+void Game::addMapObjects(const MapData& map)
+{
+    flags_.clear();
+    tourPath_.clear();
+    tourFlagOrder_.clear();
     for (const MapObjectSpec& spec : map.objects) {
         world_.addObject(spec.type, spec.tileX, spec.tileY, spec.tileIndex);
+        if (spec.type == ObjectType::TilesetTile && spec.tileIndex == 0 &&
+            world_.inBounds(spec.tileX, spec.tileY)) {
+            world_.setBlocked(spec.tileX, spec.tileY, false);
+            flags_.push_back(TileCoord(spec.tileX, spec.tileY));
+        }
     }
 }
 
@@ -208,9 +226,7 @@ void Game::loadMap(const std::string& mapPath)
     }
     int tileSize = world_.tileSize;   // el valor ya "halved" por isoMapCreateEmptyMap
     world_ = World(map.width, map.height, tileSize);
-    for (const MapObjectSpec& spec : map.objects) {
-        world_.addObject(spec.type, spec.tileX, spec.tileY, spec.tileIndex);
-    }
+    addMapObjects(map);
     if (spawnCallback_) {
         spawnCallback_(world_);
     }
@@ -689,7 +705,14 @@ void Game::planPathToMouse()
         Logger::Instance()->writeToLog("[AA3] destino no caminable, ignorado", "runlog.txt");
         return;
     }
-    runPlan(TileCoord(startX, startY), TileCoord(goalX, goalY));
+    if (tspMode_ != TspMode::Off) {
+        planTour(TileCoord(startX, startY), TileCoord(goalX, goalY));
+    }
+    else {
+        tourPath_.clear();
+        tourFlagOrder_.clear();
+        runPlan(TileCoord(startX, startY), TileCoord(goalX, goalY));
+    }
 }
 
 void Game::runPlan(TileCoord start, TileCoord goal)
@@ -741,6 +764,98 @@ void Game::paintExploration(const PathResult& result)
     for (const TileCoord& t : result.path) {
         leader.setInfluence(t.x, t.y, -1.0f);
     }
+}
+
+// [AA3 T2] Origen -> todas las banderas (orden del viajante) -> destino.
+void Game::planTour(TileCoord start, TileCoord goal)
+{
+    if (flags_.empty()) {
+        Logger::Instance()->writeToLog("[AA3] este mapa no tiene banderas (carga aa3_flags con la tecla 8)", "runlog.txt");
+        return;
+    }
+    TspProblem problem;
+    problem.start = start;
+    problem.goal = goal;
+    problem.flags = flags_;
+    const int K = problem.K();
+
+    DistanceMatrix matrix = buildDistanceMatrix(world_, problem);
+    if (!matrix.allReachable) {
+        Logger::Instance()->writeToLog("[AA3] TSP: alguna bandera o el destino no es alcanzable", "runlog.txt");
+        return;
+    }
+    TspResult r = (tspMode_ == TspMode::BruteForce) ? solveBruteForce(matrix, K)
+        : solveNearestNeighbour(matrix, K);
+    if (!r.valid) {
+        Logger::Instance()->writeToLog("[AA3] TSP: sin solucion (con fuerza bruta K <= 12)", "runlog.txt");
+        return;
+    }
+
+    float cost = 0.0f;
+    tourPath_ = buildTourPath(world_, problem, r.order, &cost);
+    tourFlagOrder_ = r.order;
+    hasPlan_ = false;            // el plan simple anterior ya no se muestra
+    lastPath_ = PathResult();
+
+    // Mapa de influencia del lider: ruta en -1 (azul), banderas en +1 (naranja).
+    if (!world_.agents.empty()) {
+        Agent& leader = world_.agents[0];
+        leader.initInfluence(world_);
+        for (const TileCoord& t : tourPath_) leader.setInfluence(t.x, t.y, -1.0f);
+        for (const TileCoord& f : flags_)    leader.setInfluence(f.x, f.y, 1.0f);
+    }
+
+    std::ostringstream order;
+    for (size_t i = 0; i < r.order.size(); ++i) {
+        order << (i ? " -> " : "") << r.order[i] + 1;   // banderas numeradas desde 1
+    }
+    char buf[256];
+    std::snprintf(buf, sizeof(buf),
+        "[AA3] TSP %s | K=%d | coste %.2f | matriz %.1f us (%d A*) | resolucion %.1f us | rutas evaluadas %lld | orden: ",
+        tspModeName(tspMode_), K, cost, matrix.timeUs, matrix.searches, r.timeUs, r.evaluated);
+    std::string msg = std::string(buf) + order.str();
+    Logger::Instance()->writeToLog(msg, "runlog.txt");
+    std::printf("%s\n", msg.c_str());
+}
+
+// Ruta en cian. Cada bandera lleva tantos rombos amarillos anidados como su
+// posicion en el orden de visita (1 rombo = la primera, 2 = la segunda...).
+void Game::drawTourOverlay()
+{
+    if (tourPath_.size() < 2) {
+        return;
+    }
+    const SDL_Color pathColor = { 0x00, 0xe0, 0xff, 0xff };
+    const SDL_Color flagColor = { 0xff, 0xff, 0x00, 0xff };
+    for (size_t i = 0; i + 1 < tourPath_.size(); ++i) {
+        int ax, ay, bx, by;
+        worldToScreen(world_.tileCenter(tourPath_[i].x, tourPath_[i].y), ax, ay);
+        worldToScreen(world_.tileCenter(tourPath_[i + 1].x, tourPath_[i + 1].y), bx, by);
+        DebugDraw::line(ax, ay, bx, by, pathColor);
+    }
+    for (size_t rank = 0; rank < tourFlagOrder_.size(); ++rank) {
+        const TileCoord& f = flags_[tourFlagOrder_[rank]];
+        int sx, sy;
+        worldToScreen(world_.tileCenter(f.x, f.y), sx, sy);
+        for (size_t k = 0; k <= rank; ++k) {
+            DebugDraw::marker(sx, sy, (int)((6 + 4 * k) * iso_->zoomLevel), flagColor);
+        }
+    }
+}
+
+// [AA3 T2] Tecla N: tiempo y calidad del viajante segun K (bloquea unos segundos).
+void Game::runTspBenchmark()
+{
+    std::string name = currentMapPath_;
+    std::string::size_type slash = name.find_last_of("/\\");
+    if (slash != std::string::npos) name = name.substr(slash + 1);
+    std::string::size_type dot = name.find_last_of('.');
+    if (dot != std::string::npos) name = name.substr(0, dot);
+
+    Logger::Instance()->writeToLog("[AA3] benchmark TSP en curso (el juego se queda quieto unos segundos)...", "runlog.txt");
+    std::string table = runTspScalingBenchmark(world_, name);
+    std::printf("%s\n", table.c_str());
+    Logger::Instance()->writeToLog("[AA3] benchmark TSP terminado: logs/tsp_" + name + ".md", "runlog.txt");
 }
 
 // [AA3 T1] Tecla B: benchmark de los 4 algoritmos sobre el mapa cargado.
@@ -854,6 +969,20 @@ void Game::processInput()
         }
         else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_7) {
             loadMap("data/maps/aa3_utrap.map");
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_8) {
+            loadMap("data/maps/aa3_flags.map");
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_T) {
+            // Off -> vecino mas cercano -> fuerza bruta -> Off
+            if (tspMode_ == TspMode::Off)                   tspMode_ = TspMode::NearestNeighbour;
+            else if (tspMode_ == TspMode::NearestNeighbour) tspMode_ = TspMode::BruteForce;
+            else                                            tspMode_ = TspMode::Off;
+            Logger::Instance()->writeToLog(std::string("[AA3] modo TSP: ") + tspModeName(tspMode_), "runlog.txt");
+            std::printf("[AA3] modo TSP: %s\n", tspModeName(tspMode_));
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_N) {
+            runTspBenchmark();
         }
         else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_B) {
             runBenchmark();
@@ -1011,6 +1140,10 @@ void Game::render()
             worldToScreen(world_.agents[selectedAgentIndex_].position, sx, sy);
             DebugDraw::marker(sx, sy, (int)(10 * iso_->zoomLevel), selectColor);
         }
+    }
+
+    if (debugMode_) {
+        drawTourOverlay();   // [AA3 T2]
     }
 
     SDL_RenderPresent(r);

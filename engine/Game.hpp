@@ -5,6 +5,7 @@
 #include <functional>
 #include "World.hpp"
 #include "Pathfinding.hpp"
+#include "Tsp.hpp"
 #include "Animation.hpp"
 #include "../core/texture_pool.hpp"
 #include "../iso/isoEngine.hpp"
@@ -28,6 +29,20 @@
 // plays) - a student's FSM/decision-maker eventually drives this instead
 // of a key (see cycleWeapon below).
 enum class Weapon { Unarmed, Sword, Bow };
+
+// [AA3 T2] Como se planifica el clic derecho: ruta simple, o pasando por las
+// banderas del mapa con el orden del viajante (vecino mas cercano / fuerza bruta).
+enum class TspMode { Off, NearestNeighbour, BruteForce };
+inline const char* tspModeName(TspMode m)
+{
+    switch (m) {
+    case TspMode::NearestNeighbour: return "vecino mas cercano";
+    case TspMode::BruteForce:       return "fuerza bruta";
+    default:                        return "off (ruta simple)";
+    }
+}
+
+struct MapData;   // MapLoader.hpp
 
 class Game
 {
@@ -127,6 +142,12 @@ private:
     void paintExploration(const PathResult& result);
     void runBenchmark();   // tecla B: tabla de las 20 parejas sobre el mapa cargado
 
+    // [AA3 T2] Banderas + viajante
+    void addMapObjects(const MapData& map);   // objetos del mapa; las banderas se desbloquean y se anotan
+    void planTour(TileCoord start, TileCoord goal);
+    void runTspBenchmark();                   // tecla N: tabla del TSP segun K
+    void drawTourOverlay();                   // ruta + banderas (solo con F1)
+
     TexturePool  texturePool_;
     isoEngineT* iso_ = nullptr;
     World        world_;
@@ -151,6 +172,12 @@ private:
     bool          hasPlan_ = false;
     TileCoord     planStart_, planGoal_;   // ultima pareja, para recalcular al cambiar de algoritmo
     PathResult    lastPath_;
+
+    // [AA3 T2]
+    TspMode                tspMode_ = TspMode::Off;
+    std::vector<TileCoord> flags_;           // banderas del mapa (tile 0 en el .map)
+    std::vector<TileCoord> tourPath_;        // ruta completa origen -> banderas -> destino
+    std::vector<int>       tourFlagOrder_;   // orden de visita (indices de flags_)
 };
 
 #endif // ENGINE_GAME_HPP

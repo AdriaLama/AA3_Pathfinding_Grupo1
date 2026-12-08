@@ -71,6 +71,10 @@
     <ClCompile Include="Benchmark.cpp">
       <Filter>Source Files\engine</Filter>
     </ClCompile>
+    <ClCompile Include="Tsp.cpp" />
+    <ClCompile Include="TspBenchmark.cpp">
+      <Filter>Source Files\engine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="core\deltatimer.hpp">
@@ -129,6 +133,8 @@
     <ClInclude Include="Benchmark.hpp">
       <Filter>Source Files\engine</Filter>
     </ClInclude>
+    <ClInclude Include="Tsp.hpp" />
+    <ClInclude Include="TSPBenchmark.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="data\maps\demo.map">
