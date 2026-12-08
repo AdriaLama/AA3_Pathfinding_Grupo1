@@ -34,12 +34,23 @@ namespace {
     const float kRestSpeed = 6.0f;
     const float kRestForceFraction = 0.05f;
 
-} 
+}
 
 // Cambio dinamico de comportamiento: Seek -> Arrive al acercarse al
 // objetivo, y vuelta a Seek si se aleja (con margen para que no parpadee).
 void Agent::selectSteering()
 {
+    // [AA3 T3] Seguimiento de camino: se avanza por los waypoints ya alcanzados.
+    // Mientras quede camino, nunca se pasa a Arrive: la distancia en linea recta
+    // al objetivo final no dice nada (detras de la U puede ser corta y el camino largo).
+    while (followingPath() && distance(position, path[pathIndex]) < pathReachRadius) {
+        ++pathIndex;
+    }
+    if (followingPath()) {
+        arriving_ = false;
+        return;
+    }
+
     if (!arrivalSteering || arrivalRadius <= 0.0f || !hasTarget) {
         arriving_ = false;
         return;
@@ -53,6 +64,18 @@ void Agent::selectSteering()
     else if (dist < arrivalRadius) {
         arriving_ = true;
     }
+}
+
+void Agent::setPath(const std::vector<Vector2>& waypoints)
+{
+    path = waypoints;
+    pathIndex = 0;
+}
+
+void Agent::clearPath()
+{
+    path.clear();
+    pathIndex = 0;
 }
 
 Vector2 Agent::computeSteering(const World& world) const

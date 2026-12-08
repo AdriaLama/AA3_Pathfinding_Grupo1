@@ -48,6 +48,21 @@ public:
     SteeringPtr arrivalSteering;
     float       arrivalRadius = 0.0f;
 
+    // --- Seguimiento de camino (AA3, tarea 3) ------------------------------
+    // Lista de waypoints (coordenadas del mundo) que sigue PathFollowing. Los
+    // comportamientos no guardan estado y se comparten entre soldados, asi que
+    // el camino y el progreso por el viven aqui, en cada agente.
+    // Mientras quedan waypoints, el objetivo "de verdad" es el waypoint actual
+    // (currentGoal) y no `target`; al acabar el camino se vuelve a `target`
+    // (el hueco de la formacion), con el Seek -> Arrive de siempre.
+    std::vector<Vector2> path;
+    size_t               pathIndex = 0;          // waypoint que se persigue ahora
+    float                pathReachRadius = 48.0f; // se da por alcanzado a menos de esto (unidades; 64 = 1 casilla)
+    bool    followingPath() const { return pathIndex < path.size(); }
+    Vector2 currentGoal() const { return followingPath() ? path[pathIndex] : target; }
+    void    setPath(const std::vector<Vector2>& waypoints);   // empieza por el primero
+    void    clearPath();
+
     // Decide que comportamiento esta activo este frame (steering o
     // arrivalSteering). Con histeresis: pasa a arrival en arrivalRadius pero solo
     // vuelve a 1.25 * arrivalRadius, asi un agente justo en el borde no parpadea
