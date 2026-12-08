@@ -4,12 +4,12 @@
 #include <vector>
 #include "Engine/Vector2.hpp"
 
-class Agent;   
+class Agent;
 class World;
 
 struct Steering
 {
-    Vector2 linear;   
+    Vector2 linear;
 
     Steering() = default;
     explicit Steering(const Vector2& linear) : linear(linear) {}
@@ -37,13 +37,22 @@ public:
 };
 
 
+// [AA3 T3] Sigue el camino del agente (Agent::path): Seek al waypoint actual.
+// Sin camino (o al acabarlo) se comporta como Seek a agent.target.
+class PathFollowing final : public SteeringBehavior
+{
+public:
+    Steering GetSteering(const Agent& agent, const World& world) const override;
+};
+
+
 class Arrive final : public SteeringBehavior
 {
 public:
     explicit Arrive(float slowingRadius) : slowingRadius_(slowingRadius) {}
     Steering GetSteering(const Agent& agent, const World& world) const override;
 private:
-    float slowingRadius_;   
+    float slowingRadius_;
 };
 
 
@@ -53,7 +62,7 @@ public:
     explicit Separation(float neighborRadius) : neighborRadius_(neighborRadius) {}
     Steering GetSteering(const Agent& agent, const World& world) const override;
 private:
-    float neighborRadius_;   
+    float neighborRadius_;
 };
 
 
@@ -63,7 +72,7 @@ public:
     explicit Cohesion(float neighborRadius) : neighborRadius_(neighborRadius) {}
     Steering GetSteering(const Agent& agent, const World& world) const override;
 private:
-    float neighborRadius_;  
+    float neighborRadius_;
 };
 
 
@@ -73,7 +82,7 @@ public:
     explicit Alignment(float neighborRadius) : neighborRadius_(neighborRadius) {}
     Steering GetSteering(const Agent& agent, const World& world) const override;
 private:
-    float neighborRadius_;   
+    float neighborRadius_;
 };
 
 class ObstacleAvoidance final : public SteeringBehavior
@@ -119,7 +128,7 @@ public:
     explicit PrioritizedList(float priorityThreshold) : priorityThreshold_(priorityThreshold) {}
     Steering GetSteering(const Agent& agent, const World& world) const override;
 private:
-    float priorityThreshold_;  
+    float priorityThreshold_;
 };
 
-#endif 
+#endif

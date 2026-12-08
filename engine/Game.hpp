@@ -148,6 +148,11 @@ private:
     void runTspBenchmark();                   // tecla N: tabla del TSP segun K
     void drawTourOverlay();                   // ruta + banderas (solo con F1)
 
+    // [AA3 T3] Seguimiento de camino del ejercito
+    void planAgentPath(Agent& agent);         // camino (algoritmo 1-4) desde su casilla hasta su target (hueco de la formacion)
+    void planArmyPaths();                     // lo anterior para todos los reclutados con target
+    void drawAgentPaths();                    // caminos pendientes (solo con F1)
+
     TexturePool  texturePool_;
     isoEngineT* iso_ = nullptr;
     World        world_;
@@ -178,6 +183,11 @@ private:
     std::vector<TileCoord> flags_;           // banderas del mapa (tile 0 en el .map)
     std::vector<TileCoord> tourPath_;        // ruta completa origen -> banderas -> destino
     std::vector<int>       tourFlagOrder_;   // orden de visita (indices de flags_)
+
+    // [AA3 T3]
+    bool      followPath_ = true;      // F: el ejercito sigue caminos (false = AA1: Seek en linea recta)
+    TileCoord lastClickTile_;          // ultima casilla clicada: solo se replanifica si cambia
+    bool      hasClickTile_ = false;
 };
 
 #endif // ENGINE_GAME_HPP

@@ -98,6 +98,8 @@ void World::update(float dt)
             if (a.recruited && distance(a.position, agents[n].position) < recruitRadius) {
                 agents[n].target = a.target;
                 agents[n].hasTarget = a.hasTarget;
+                agents[n].path = a.path;              // [AA3 T3] tambien hereda el camino
+                agents[n].pathIndex = a.pathIndex;
                 break;
             }
         }

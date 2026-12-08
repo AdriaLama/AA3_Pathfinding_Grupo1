@@ -33,6 +33,20 @@ Steering Seek::GetSteering(const Agent& agent, const World&) const
     return Steering(CalculateSteeringForce(DesiredVelocity, agent));
 }
 
+// [AA3 T3] PathFollowing: Seek al waypoint actual del camino del agente.
+Steering PathFollowing::GetSteering(const Agent& agent, const World&) const
+{
+    if (agent.followingPath()) {
+        Vector2 DesiredVelocity = CalculateSeekVelocity(agent.currentGoal(), agent);
+        return Steering(CalculateSteeringForce(DesiredVelocity, agent));
+    }
+    if (!agent.hasTarget) {
+        return Steering();
+    }
+    Vector2 DesiredVelocity = CalculateSeekVelocity(agent.target, agent);
+    return Steering(CalculateSteeringForce(DesiredVelocity, agent));
+}
+
 // Arrive
 Steering Arrive::GetSteering(const Agent& agent, const World&) const
 {
@@ -147,12 +161,15 @@ namespace {
         return false;
     }
 
-} 
+}
 
 Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) const
 {
 
-    Vector2 dir = agent.hasTarget ? (agent.target - agent.position).normalized()
+    // [AA3 T3] currentGoal() = waypoint actual si hay camino, o agent.target si no
+    // (identico a la AA1). Asi el rayo no apunta al destino final, que puede estar
+    // detras de una pared (trampa en U) aunque el camino la rodee.
+    Vector2 dir = agent.hasTarget ? (agent.currentGoal() - agent.position).normalized()
         : agent.velocity.normalized();
     if (dir.lengthSquared() < 1e-6f) {
         return Steering();
@@ -162,11 +179,18 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     Vector2 side(-dir.y, dir.x);
     Vector2 intersectionPoint, normalVector;
     bool obstacleCollision = false;
+    // [AA3 T3] Siguiendo un camino, el rayo no pasa del waypoint (+ el radio): las
+    // casillas del camino estan libres, y mas alla del waypoint puede haber una
+    // esquina de pared que no tiene nada que ver con el movimiento actual.
+    float lookahead = avoidanceLookahead_;
+    if (agent.followingPath()) {
+        lookahead = std::min(lookahead, distance(agent.currentGoal(), agent.position) + agent.radius);
+    }
     for (float s : { 0.0f, 1.0f, -1.0f })
     {
         Vector2 start = agent.position + side * (agent.radius * s);
         Vector2 raycastVector = start;
-        raycastVector += dir * avoidanceLookahead_;
+        raycastVector += dir * lookahead;
         obstacleCollision = Obstacle_IntersectsSegment(world, start, raycastVector,
             intersectionPoint, normalVector);
         if (obstacleCollision == true)
@@ -175,11 +199,11 @@ Steering ObstacleAvoidance::GetSteering(const Agent& agent, const World& world) 
     if (!obstacleCollision) {
         return Steering();
     }
- 
+
     Vector2 alongWall(-normalVector.y, normalVector.x);
     float sideSign = agent.velocity.x * alongWall.x + agent.velocity.y * alongWall.y;
     if (sideSign * sideSign < 1.0f) {
-        Vector2 toTarget = agent.target - agent.position;
+        Vector2 toTarget = agent.currentGoal() - agent.position;
         sideSign = toTarget.x * alongWall.x + toTarget.y * alongWall.y;
     }
     if (sideSign < 0.0f) {

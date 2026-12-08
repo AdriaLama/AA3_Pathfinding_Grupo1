@@ -72,12 +72,14 @@ namespace {
         return root;
     }
 
-} 
+}
 
 ArmySteering ArmySteering::make(float tile)
 {
     ArmySteering s;
-    s.march = makeArmyBehaviour(tile, std::make_shared<Seek>(), true);
+    // [AA3 T3] marcha = flocking + PathFollowing (antes Seek). Sin camino, PathFollowing
+    // hace Seek a agent.target, asi que el comportamiento de la AA1 se conserva.
+    s.march = makeArmyBehaviour(tile, std::make_shared<PathFollowing>(), true);
     s.arrival = makeArmyBehaviour(tile, std::make_shared<Arrive>(SLOWING_RADIUS * tile), false);
     s.switchRadius = ARRIVE_SWITCH_RADIUS * tile;
     return s;

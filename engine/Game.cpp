@@ -235,6 +235,7 @@ void Game::loadMap(const std::string& mapPath)
     hasPlan_ = false;
     lastPath_ = PathResult();
     selectedAgentIndex_ = 0;
+    hasClickTile_ = false;   // [AA3 T3]
     if (!world_.agents.empty()) {
         centerCameraOn(world_.agents[0].position);
     }
@@ -654,6 +655,9 @@ void Game::updateMouseTarget()
         // Huecos a una casilla de distancia, para que no se peleen por el mismo
         // punto. Si un hueco cae en una casilla bloqueada, se mueve a la libre
         // mas cercana (asi no se amontonan).
+        // [AA3 T3] Los caminos solo se recalculan si cambia la casilla clicada
+        // (mantener el boton pulsado llama a esta funcion cada frame).
+        const bool newGoal = !hasClickTile_ || lastClickTile_ != TileCoord(tileX, tileY);
         Vector2 centre = world_.tileCenter(tileX, tileY);
         int n = 0;
         for (const Agent& a : world_.agents) if (a.recruited) ++n;
@@ -682,6 +686,11 @@ void Game::updateMouseTarget()
             slot = world_.isWalkable(sx, sy) ? world_.tileCenter(sx, sy) : centre;
             world_.agents[i].target = slot;
             world_.agents[i].hasTarget = true;
+        }
+        if (newGoal) {
+            lastClickTile_ = TileCoord(tileX, tileY);
+            hasClickTile_ = true;
+            planArmyPaths();
         }
     }
 }
@@ -738,6 +747,7 @@ void Game::runPlan(TileCoord start, TileCoord goal)
 void Game::setAlgorithm(PathAlgorithm a)
 {
     pathAlgorithm_ = a;
+    planArmyPaths();   // [AA3 T3] el ejercito recalcula sus caminos con el nuevo algoritmo
     if (hasPlan_) {
         runPlan(planStart_, planGoal_);   // misma pareja, otro algoritmo
     }
@@ -763,6 +773,59 @@ void Game::paintExploration(const PathResult& result)
     }
     for (const TileCoord& t : result.path) {
         leader.setInfluence(t.x, t.y, -1.0f);
+    }
+}
+
+// [AA3 T3] Camino desde la casilla del agente hasta su hueco de la formacion (agent.target),
+// calculado con el algoritmo seleccionado (teclas 1-4).
+// Sin camino (seguimiento apagado o destino inalcanzable) el agente queda como en la AA1.
+void Game::planAgentPath(Agent& agent)
+{
+    agent.clearPath();
+    if (!followPath_ || !agent.hasTarget) {
+        return;
+    }
+    int ax, ay, tx, ty;
+    world_.worldToTile(agent.position, ax, ay);
+    world_.worldToTile(agent.target, tx, ty);
+    PathResult r = findPath(world_, pathAlgorithm_, TileCoord(ax, ay), TileCoord(tx, ty));
+    if (!r.found) {
+        return;
+    }
+    std::vector<Vector2> waypoints;
+    waypoints.reserve(r.path.size());
+    for (const TileCoord& t : r.path) {
+        waypoints.push_back(world_.tileCenter(t.x, t.y));
+    }
+    agent.setPath(waypoints);
+}
+
+void Game::planArmyPaths()
+{
+    for (Agent& a : world_.agents) {
+        if (a.recruited && a.hasTarget) {
+            planAgentPath(a);
+        }
+    }
+}
+
+// Camino que le queda a cada soldado: de su posicion al waypoint actual y hasta el final.
+void Game::drawAgentPaths()
+{
+    const SDL_Color pathColor = { 0xff, 0xa0, 0x00, 0xff };
+    for (const Agent& a : world_.agents) {
+        if (!a.recruited || !a.followingPath()) {
+            continue;
+        }
+        int px, py;
+        worldToScreen(a.position, px, py);
+        for (size_t i = a.pathIndex; i < a.path.size(); ++i) {
+            int qx, qy;
+            worldToScreen(a.path[i], qx, qy);
+            DebugDraw::line(px, py, qx, qy, pathColor);
+            px = qx;
+            py = qy;
+        }
     }
 }
 
@@ -981,6 +1044,15 @@ void Game::processInput()
             Logger::Instance()->writeToLog(std::string("[AA3] modo TSP: ") + tspModeName(tspMode_), "runlog.txt");
             std::printf("[AA3] modo TSP: %s\n", tspModeName(tspMode_));
         }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_F) {
+            // [AA3 T3] Seguimiento de camino on/off: off = AA1 (se encalla en la U).
+            followPath_ = !followPath_;
+            planArmyPaths();   // con off borra los caminos; con on los calcula hacia el destino actual
+            const char* msg = followPath_ ? "[AA3] seguimiento de camino: ON (A*)"
+                : "[AA3] seguimiento de camino: OFF (Seek en linea recta, como la AA1)";
+            Logger::Instance()->writeToLog(msg, "runlog.txt");
+            std::printf("%s\n", msg);
+        }
         else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_N) {
             runTspBenchmark();
         }
@@ -1143,6 +1215,7 @@ void Game::render()
     }
 
     if (debugMode_) {
+        drawAgentPaths();    // [AA3 T3]
         drawTourOverlay();   // [AA3 T2]
     }
 
