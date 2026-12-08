@@ -145,6 +145,7 @@ private:
     // [AA3 T2] Banderas + viajante
     void addMapObjects(const MapData& map);   // objetos del mapa; las banderas se desbloquean y se anotan
     void planTour(TileCoord start, TileCoord goal);
+    void runTspBenchmark();                   // tecla N: tabla del TSP segun K
     void drawTourOverlay();                   // ruta + banderas (solo con F1)
 
     TexturePool  texturePool_;

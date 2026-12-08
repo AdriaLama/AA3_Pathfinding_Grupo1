@@ -107,6 +107,7 @@
     <ClCompile Include="Pathfinding.cpp" />
     <ClCompile Include="SteeringBehaviors.cpp" />
     <ClCompile Include="Tsp.cpp" />
+    <ClCompile Include="TspBenchmark.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Benchmark.hpp" />
@@ -130,6 +131,7 @@
     <ClInclude Include="Pathfinding.hpp" />
     <ClInclude Include="SteeringBehaviors.h" />
     <ClInclude Include="Tsp.hpp" />
+    <ClInclude Include="TSPBenchmark.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="data\maps\demo.map" />

@@ -7,6 +7,7 @@
 #include "DebugDraw.hpp"
 #include "MapLoader.hpp"
 #include "Benchmark.hpp"
+#include "TspBenchmark.hpp"
 #include "../core/renderer.hpp"
 #include "../core/texture.hpp"
 #include "../core/deltatimer.hpp"
@@ -842,6 +843,21 @@ void Game::drawTourOverlay()
     }
 }
 
+// [AA3 T2] Tecla N: tiempo y calidad del viajante segun K (bloquea unos segundos).
+void Game::runTspBenchmark()
+{
+    std::string name = currentMapPath_;
+    std::string::size_type slash = name.find_last_of("/\\");
+    if (slash != std::string::npos) name = name.substr(slash + 1);
+    std::string::size_type dot = name.find_last_of('.');
+    if (dot != std::string::npos) name = name.substr(0, dot);
+
+    Logger::Instance()->writeToLog("[AA3] benchmark TSP en curso (el juego se queda quieto unos segundos)...", "runlog.txt");
+    std::string table = runTspScalingBenchmark(world_, name);
+    std::printf("%s\n", table.c_str());
+    Logger::Instance()->writeToLog("[AA3] benchmark TSP terminado: logs/tsp_" + name + ".md", "runlog.txt");
+}
+
 // [AA3 T1] Tecla B: benchmark de los 4 algoritmos sobre el mapa cargado.
 void Game::runBenchmark()
 {
@@ -964,6 +980,9 @@ void Game::processInput()
             else                                            tspMode_ = TspMode::Off;
             Logger::Instance()->writeToLog(std::string("[AA3] modo TSP: ") + tspModeName(tspMode_), "runlog.txt");
             std::printf("[AA3] modo TSP: %s\n", tspModeName(tspMode_));
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_N) {
+            runTspBenchmark();
         }
         else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_B) {
             runBenchmark();
