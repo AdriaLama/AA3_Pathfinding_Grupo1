@@ -105,6 +105,7 @@
     <ClCompile Include="engine\MapLoader.cpp" />
     <ClCompile Include="engine\World.cpp" />
     <ClCompile Include="Pathfinding.cpp" />
+    <ClCompile Include="Patrol.cpp" />
     <ClCompile Include="SteeringBehaviors.cpp" />
     <ClCompile Include="Tsp.cpp" />
     <ClCompile Include="TspBenchmark.cpp" />
@@ -129,6 +130,7 @@
     <ClInclude Include="engine\World.hpp" />
     <ClInclude Include="engine\WorldObject.hpp" />
     <ClInclude Include="Pathfinding.hpp" />
+    <ClInclude Include="Patrol.hpp" />
     <ClInclude Include="SteeringBehaviors.h" />
     <ClInclude Include="Tsp.hpp" />
     <ClInclude Include="TSPBenchmark.hpp" />

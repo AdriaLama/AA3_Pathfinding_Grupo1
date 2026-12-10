@@ -24,6 +24,11 @@ class Agent;
 // solo apretaria el bloque.
 SteeringPtr makeFlocking(float tileSize, bool withCohesion);
 
+// [AA3 T4] Arbol de steering de los enemigos que patrullan (equipo rojo):
+//   PrioritizedList( ObstacleAvoidance, Separation de emergencia, PathFollowing ).
+// Siguen el camino de A* hasta cada punto de su ruta de patrulla; sin flocking.
+SteeringPtr makePatrolSteering(float tileSize);
+
 // [Tarea 2] Los dos arboles de un soldado: march (con Seek) para cuando esta
 // lejos del objetivo y arrival (con Arrive) para cuando esta cerca.
 // Se comparten entre todo el ejercito.

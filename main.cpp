@@ -48,6 +48,7 @@ namespace {
 
     // Coloca al ejercito: un soldado en el centro (el lider, indice 0) y
     // reclutas neutrales repartidos por el mapa. Game la llama tras cada loadMap.
+    // [AA3 T4] Al final se anaden los enemigos (equipo rojo) con su ruta de patrulla.
     void spawnAgents(World& world)
     {
         world.agents.clear();
@@ -77,6 +78,31 @@ namespace {
             agent.position = world.tileCenter(rx, ry);
             agent.initInfluence(world);
             world.agents.push_back(agent);
+        }
+
+        // [AA3 T4] Equipo rojo: 3 patrullas en bucle (fracciones del mapa).
+        const float kRoutes[][4][2] = {
+            { { 0.25f,0.25f },{ 0.75f,0.25f },{ 0.75f,0.45f },{ 0.25f,0.45f } },
+            { { 0.75f,0.75f },{ 0.25f,0.75f },{ 0.25f,0.55f },{ 0.75f,0.55f } },
+            { { 0.60f,0.15f },{ 0.90f,0.50f },{ 0.60f,0.85f },{ 0.40f,0.50f } },
+        };
+        SteeringPtr patrolSteering = makePatrolSteering((float)world.tileSize);
+        for (const auto& route : kRoutes) {
+            Agent enemy;
+            enemy.team = Team::Red;
+            enemy.maxSpeed = 160.0f;                 // mas lentos que el azul
+            enemy.maxForce = enemy.maxSpeed * 4.0f;  // misma proporcion que el azul
+            enemy.steering = patrolSteering;         // si no, World::update le daria el del ejercito
+            for (const auto& p : route) {
+                int px = (int)(world.widthTiles * p[0]);
+                int py = (int)(world.heightTiles * p[1]);
+                nudgeOffBlockedTile(world, px, py);
+                enemy.patrolRoute.push_back(world.tileCenter(px, py));
+            }
+            enemy.position = enemy.patrolRoute[0];
+            enemy.patrolIndex = 0;                   // updatePatrols pasa al 1 en el primer frame
+            enemy.initInfluence(world);
+            world.agents.push_back(enemy);
         }
     }
 

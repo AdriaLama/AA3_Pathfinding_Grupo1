@@ -152,6 +152,14 @@ private:
     void planAgentPath(Agent& agent);         // camino (algoritmo 1-4) desde su casilla hasta su target (hueco de la formacion)
     void planArmyPaths();                     // lo anterior para todos los reclutados con target
     void drawAgentPaths();                    // caminos pendientes (solo con F1)
+    void startTour();                         // [AA3 T2] orden de banderas para el ejercito
+    void updateTourProgress();                // [AA3 T2] quita las banderas ya visitadas
+
+    // [AA3 T4] Pathfinding tactico y dinamico
+    void        updateInfluence();            // mapa de influencia del lider (enemigos)
+    PathOptions tacticalOptions() const;      // extraCost = w * influencia (vacio si tactico off)
+    void        updateReplanning(float dt);   // triggers de replanificacion
+    void        replanArmy(const char* reason);
 
     TexturePool  texturePool_;
     isoEngineT* iso_ = nullptr;
@@ -183,11 +191,19 @@ private:
     std::vector<TileCoord> flags_;           // banderas del mapa (tile 0 en el .map)
     std::vector<TileCoord> tourPath_;        // ruta completa origen -> banderas -> destino
     std::vector<int>       tourFlagOrder_;   // orden de visita (indices de flags_)
+    std::vector<TileCoord> pendingFlags_;    // banderas que le faltan al ejercito, en orden
 
     // [AA3 T3]
     bool      followPath_ = true;      // F: el ejercito sigue caminos (false = AA1: Seek en linea recta)
     TileCoord lastClickTile_;          // ultima casilla clicada: solo se replanifica si cambia
     bool      hasClickTile_ = false;
+
+    // [AA3 T4]
+    bool  tactical_ = false;         // M: A* tactico on/off
+    float tacticalW_ = 0.0f;         // Up/Down: peso w de la influencia
+    float influenceRadius_ = 7.0f;   // casillas hasta que la influencia llega a 0
+    float timeSinceReplan_ = 0.0f;
+    int   replanCount_ = 0;
 };
 
 #endif // ENGINE_GAME_HPP
