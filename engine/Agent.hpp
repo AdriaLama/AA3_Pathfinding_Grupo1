@@ -6,6 +6,11 @@
 
 class World; // forward declaration (Agent.cpp includes World.hpp)
 
+// [AA3 T4] Equipo del agente. Azul = el ejercito del jugador; rojo = los
+// enemigos que patrullan. El flocking, el reclutamiento y la formacion solo
+// cuentan agentes del mismo equipo.
+enum class Team { Blue, Red };
+
 // FILE: a moving agent - the thing students' AI actually drives.
 // FITS IN: pure kinematics/AI, no SDL/rendering/isometric maths (Game draws it).
 // The agent no longer decides how to move by itself: it holds a steering
@@ -29,6 +34,12 @@ public:
     // false = soldado neutral esperando a ser reclutado: no se mueve y el
     // ejercito lo ignora hasta que World::update lo marca como reclutado.
     bool    recruited = true;
+
+    // [AA3 T4] Equipo y, para el rojo, su ruta de patrulla (centros de casilla en
+    // coordenadas del mundo, se recorren en bucle). patrolIndex = el punto al que va.
+    Team                 team = Team::Blue;
+    std::vector<Vector2> patrolRoute;
+    size_t               patrolIndex = 0;
 
     // Objetivo actual en coordenadas del mundo, y si hay uno. Cada agente tiene
     // el suyo (no compartido), asi Game puede mandar a cada soldado a su hueco

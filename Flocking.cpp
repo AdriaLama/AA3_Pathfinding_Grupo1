@@ -74,6 +74,27 @@ namespace {
 
 }
 
+// [AA3 T4] Patrulla del equipo rojo: esquivar obstaculos > separacion de emergencia > seguir el camino.
+SteeringPtr makePatrolSteering(float tile)
+{
+    auto avoidGroup = std::make_shared<WeightedBlending>();
+    avoidGroup->Add(std::make_shared<ObstacleAvoidance>(AVOIDANCE_LOOKAHEAD * tile,
+        AVOIDANCE_DISTANCE * tile));
+
+    auto emergencyGroup = std::make_shared<WeightedBlending>();
+    emergencyGroup->Add(std::make_shared<Separation>(EMERGENCY_RADIUS * tile),
+        K_EMERGENCY_SEPARATION_FORCE);
+
+    auto moveGroup = std::make_shared<WeightedBlending>();
+    moveGroup->Add(std::make_shared<PathFollowing>());
+
+    auto root = std::make_shared<PrioritizedList>(K_PRIORITY_THRESHOLD);
+    root->Add(avoidGroup);
+    root->Add(emergencyGroup);
+    root->Add(moveGroup);
+    return root;
+}
+
 ArmySteering ArmySteering::make(float tile)
 {
     ArmySteering s;

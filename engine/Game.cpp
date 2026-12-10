@@ -8,6 +8,7 @@
 #include "MapLoader.hpp"
 #include "Benchmark.hpp"
 #include "TspBenchmark.hpp"
+#include "Patrol.hpp"
 #include "../core/renderer.hpp"
 #include "../core/texture.hpp"
 #include "../core/deltatimer.hpp"
@@ -22,6 +23,13 @@
 #include <sstream>
 
 namespace {
+
+    // [AA3 T4] Replanificacion
+    const float  kReplanCooldown = 0.5f;   // s minimos entre replanificaciones por trigger
+    const float  kReplanPeriod = 2.0f;   // s: trigger de temporizador
+    const size_t kNearWaypoints = 8;      // "tramo cercano" del camino
+    const float  kDangerInfluence = 0.5f;   // influencia que invalida el tramo cercano
+    const float  kBlockRadius = 1.5f;   // casillas: enemigo "encima" del camino
 
     // Cheap integer hash (no state, no lookup table) used to derive per-tile
     // ground variation deterministically from tile coordinates alone - the same
@@ -205,6 +213,7 @@ Game::Game(const std::string& mapPath, int tileSize)
 void Game::addMapObjects(const MapData& map)
 {
     flags_.clear();
+    pendingFlags_.clear();
     tourPath_.clear();
     tourFlagOrder_.clear();
     for (const MapObjectSpec& spec : map.objects) {
@@ -236,6 +245,7 @@ void Game::loadMap(const std::string& mapPath)
     lastPath_ = PathResult();
     selectedAgentIndex_ = 0;
     hasClickTile_ = false;   // [AA3 T3]
+    timeSinceReplan_ = 0.0f; // [AA3 T4]
     if (!world_.agents.empty()) {
         centerCameraOn(world_.agents[0].position);
     }
@@ -657,16 +667,17 @@ void Game::updateMouseTarget()
         // mas cercana (asi no se amontonan).
         // [AA3 T3] Los caminos solo se recalculan si cambia la casilla clicada
         // (mantener el boton pulsado llama a esta funcion cada frame).
+        // [AA3 T4] Solo el equipo azul entra en la formacion: los rojos patrullan.
         const bool newGoal = !hasClickTile_ || lastClickTile_ != TileCoord(tileX, tileY);
         Vector2 centre = world_.tileCenter(tileX, tileY);
         int n = 0;
-        for (const Agent& a : world_.agents) if (a.recruited) ++n;
+        for (const Agent& a : world_.agents) if (a.recruited && a.team == Team::Blue) ++n;
         int cols = (int)std::ceil(std::sqrt((float)n));
         int rows = (n + cols - 1) / cols;
         float spacing = (float)world_.tileSize;
         int k = 0;   // indice de hueco entre los reclutados
         for (size_t i = 0; i < world_.agents.size(); ++i) {
-            if (!world_.agents[i].recruited) continue;
+            if (!world_.agents[i].recruited || world_.agents[i].team != Team::Blue) continue;
             Vector2 slot = centre + Vector2(((k % cols) - (cols - 1) * 0.5f) * spacing,
                 ((k / cols) - (rows - 1) * 0.5f) * spacing);
             ++k;
@@ -690,7 +701,8 @@ void Game::updateMouseTarget()
         if (newGoal) {
             lastClickTile_ = TileCoord(tileX, tileY);
             hasClickTile_ = true;
-            planArmyPaths();
+            startTour();   // [AA3 T2] antes de planificar los caminos
+            replanArmy("objetivo cambiado");   // [AA3 T4] trigger 4
         }
     }
 }
@@ -728,11 +740,12 @@ void Game::runPlan(TileCoord start, TileCoord goal)
 {
     PathOptions options;
     options.recordExploration = true;   // para pintar el orden de exploracion
+    options.extraCost = tacticalOptions().extraCost;   // [AA3 T4] vacio si tactico off
     lastPath_ = findPath(world_, pathAlgorithm_, start, goal, options);
     planStart_ = start;
     planGoal_ = goal;
     hasPlan_ = true;
-    paintExploration(lastPath_);
+    if (!tactical_) paintExploration(lastPath_);   // [AA3 T4] en tactico F1 muestra a los enemigos
 
     char buf[256];
     std::snprintf(buf, sizeof(buf),
@@ -779,6 +792,7 @@ void Game::paintExploration(const PathResult& result)
 // [AA3 T3] Camino desde la casilla del agente hasta su hueco de la formacion (agent.target),
 // calculado con el algoritmo seleccionado (teclas 1-4).
 // Sin camino (seguimiento apagado o destino inalcanzable) el agente queda como en la AA1.
+// [AA3 T4] Con el modo tactico, el coste de cada casilla incluye la influencia enemiga.
 void Game::planAgentPath(Agent& agent)
 {
     agent.clearPath();
@@ -788,25 +802,175 @@ void Game::planAgentPath(Agent& agent)
     int ax, ay, tx, ty;
     world_.worldToTile(agent.position, ax, ay);
     world_.worldToTile(agent.target, tx, ty);
-    PathResult r = findPath(world_, pathAlgorithm_, TileCoord(ax, ay), TileCoord(tx, ty));
-    if (!r.found) {
-        return;
-    }
+    // [AA3 T2] Paradas: banderas pendientes (en orden) y al final su hueco.
+    std::vector<TileCoord> stops = pendingFlags_;
+    stops.push_back(TileCoord(tx, ty));
+    TileCoord from(ax, ay);
+    const PathOptions options = tacticalOptions();
     std::vector<Vector2> waypoints;
-    waypoints.reserve(r.path.size());
-    for (const TileCoord& t : r.path) {
-        waypoints.push_back(world_.tileCenter(t.x, t.y));
+    for (const TileCoord& to : stops) {
+        PathResult r = findPath(world_, pathAlgorithm_, from, to, options);
+        if (!r.found) {
+            return;
+        }
+        // el primer punto de cada tramo repite el ultimo del anterior
+        for (size_t i = waypoints.empty() ? 0 : 1; i < r.path.size(); ++i) {
+            waypoints.push_back(world_.tileCenter(r.path[i].x, r.path[i].y));
+        }
+        from = to;
     }
     agent.setPath(waypoints);
 }
 
+// [AA3 T2] Calcula el orden de las banderas desde el lider hasta su destino,
+// con el metodo elegido con T. Con T en off no hay banderas pendientes.
+void Game::startTour()
+{
+    pendingFlags_.clear();
+    tourPath_.clear();
+    tourFlagOrder_.clear();
+    if (tspMode_ == TspMode::Off || flags_.empty() || world_.agents.empty()) {
+        return;
+    }
+    const Agent& leader = world_.agents[0];
+    int sx, sy, gx, gy;
+    world_.worldToTile(leader.position, sx, sy);
+    world_.worldToTile(leader.target, gx, gy);
+
+    TspProblem problem;
+    problem.start = TileCoord(sx, sy);
+    problem.goal = TileCoord(gx, gy);
+    problem.flags = flags_;
+
+    DistanceMatrix matrix = buildDistanceMatrix(world_, problem);
+    TspResult r = (tspMode_ == TspMode::BruteForce) ? solveBruteForce(matrix, problem.K())
+        : solveNearestNeighbour(matrix, problem.K());
+    if (!matrix.allReachable || !r.valid) {
+        Logger::Instance()->writeToLog("[AA3] TSP: sin ruta por las banderas", "runlog.txt");
+        return;
+    }
+    for (int f : r.order) {
+        pendingFlags_.push_back(flags_[f]);
+    }
+    tourFlagOrder_ = r.order;
+    tourPath_ = buildTourPath(world_, problem, r.order);
+}
+
+// [AA3 T2] La bandera se da por visitada cuando el lider pasa a menos de 1.5 casillas.
+// Asi al replanificar no se vuelve atras.
+void Game::updateTourProgress()
+{
+    if (pendingFlags_.empty() || world_.agents.empty()) {
+        return;
+    }
+    const TileCoord f = pendingFlags_.front();
+    if (distance(world_.agents[0].position, world_.tileCenter(f.x, f.y)) < 1.5f * world_.tileSize) {
+        pendingFlags_.erase(pendingFlags_.begin());
+    }
+}
+
+// [AA3 T4] Solo el equipo azul (los rojos tienen sus propios caminos de patrulla).
 void Game::planArmyPaths()
 {
+    timeSinceReplan_ = 0.0f;
     for (Agent& a : world_.agents) {
-        if (a.recruited && a.hasTarget) {
+        if (a.recruited && a.team == Team::Blue && a.hasTarget) {
             planAgentPath(a);
         }
     }
+}
+
+// [AA3 T4] Influencia de los enemigos en el mapa del lider: 1 en su posicion,
+// decreciendo linealmente hasta 0 a influenceRadius_ casillas. Con varios
+// enemigos se queda el maximo en cada casilla.
+void Game::updateInfluence()
+{
+    if (world_.agents.empty()) return;
+    Agent& leader = world_.agents[0];
+    leader.initInfluence(world_);   // todo a 0
+    const float tile = (float)world_.tileSize;
+    const int   r = (int)std::ceil(influenceRadius_);
+    for (const Agent& e : world_.agents) {
+        if (e.team != Team::Red) continue;
+        int ex, ey;
+        world_.worldToTile(e.position, ex, ey);
+        for (int y = ey - r; y <= ey + r; ++y) {
+            for (int x = ex - r; x <= ex + r; ++x) {
+                if (!world_.inBounds(x, y)) continue;
+                float d = distance(world_.tileCenter(x, y), e.position) / tile;
+                float v = 1.0f - d / influenceRadius_;
+                if (v > leader.influenceAt(x, y)) leader.setInfluence(x, y, v);
+            }
+        }
+    }
+}
+
+// [AA3 T4] A* tactico: coste de entrar en una casilla = 1 + w * influencia
+// (PathOptions ya multiplica por (1 + extraCost)). Con w = 0 o tactico off = tarea 1.
+PathOptions Game::tacticalOptions() const
+{
+    PathOptions o;
+    if (tactical_ && tacticalW_ > 0.0f && !world_.agents.empty()) {
+        const Agent* leader = &world_.agents[0];
+        const float  w = tacticalW_;
+        o.extraCost = [leader, w](int x, int y) {
+            return w * std::max(0.0f, leader->influenceAt(x, y));
+            };
+    }
+    return o;
+}
+
+void Game::replanArmy(const char* reason)
+{
+    planArmyPaths();   // pone timeSinceReplan_ a 0
+    ++replanCount_;
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), "[AA3 T4] REPLAN #%d: %s (w=%.0f)", replanCount_, reason, tacticalW_);
+    Logger::Instance()->writeToLog(buf, "runlog.txt");
+    std::printf("%s\n", buf);
+}
+
+// [AA3 T4] Triggers: (1) tramo cercano con demasiada influencia, (2) un enemigo
+// encima del camino que queda, (3) temporizador. El 4o, "objetivo cambiado",
+// esta en updateMouseTarget.
+void Game::updateReplanning(float dt)
+{
+    timeSinceReplan_ += dt;
+    if (!tactical_ || !hasClickTile_ || world_.agents.empty()) return;
+    const Agent& leader = world_.agents[0];
+    if (!leader.followingPath()) return;
+
+    const float  tile = (float)world_.tileSize;
+    const size_t n = leader.path.size();
+    const char* reason = nullptr;
+
+    if (timeSinceReplan_ >= kReplanCooldown) {
+        // 1) tramo cercano peligroso
+        size_t endNear = std::min(n, leader.pathIndex + kNearWaypoints);
+        for (size_t i = leader.pathIndex; i < endNear && !reason; ++i) {
+            int tx, ty;
+            world_.worldToTile(leader.path[i], tx, ty);
+            if (leader.influenceAt(tx, ty) > kDangerInfluence) {
+                reason = "tramo cercano con demasiada influencia";
+            }
+        }
+        // 2) enemigo en medio del camino (en cualquier punto del tramo restante)
+        for (const Agent& e : world_.agents) {
+            if (reason) break;
+            if (e.team != Team::Red) continue;
+            for (size_t i = leader.pathIndex; i < n; ++i) {
+                if (distance(e.position, leader.path[i]) < kBlockRadius * tile) {
+                    reason = "enemigo en medio del camino";
+                    break;
+                }
+            }
+        }
+    }
+    // 3) temporizador
+    if (!reason && timeSinceReplan_ >= kReplanPeriod) {
+        reason = "temporizador";
+    }
+    if (reason) replanArmy(reason);
 }
 
 // Camino que le queda a cada soldado: de su posicion al waypoint actual y hasta el final.
@@ -1009,9 +1173,6 @@ void Game::processInput()
                 isoEngineZoomOut(iso_);
             }
         }
-        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_P) {
-            setAlgorithm(nextAlgorithm(pathAlgorithm_));
-        }
         else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_1) {
             setAlgorithm(PathAlgorithm::BFS);
         }
@@ -1043,6 +1204,10 @@ void Game::processInput()
             else                                            tspMode_ = TspMode::Off;
             Logger::Instance()->writeToLog(std::string("[AA3] modo TSP: ") + tspModeName(tspMode_), "runlog.txt");
             std::printf("[AA3] modo TSP: %s\n", tspModeName(tspMode_));
+            if (hasClickTile_) {   // aplica el modo al destino actual
+                startTour();
+                replanArmy("modo TSP cambiado");
+            }
         }
         else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_F) {
             // [AA3 T3] Seguimiento de camino on/off: off = AA1 (se encalla en la U).
@@ -1052,6 +1217,25 @@ void Game::processInput()
                 : "[AA3] seguimiento de camino: OFF (Seek en linea recta, como la AA1)";
             Logger::Instance()->writeToLog(msg, "runlog.txt");
             std::printf("%s\n", msg);
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_M) {
+            // [AA3 T4] Modo tactico on/off.
+            tactical_ = !tactical_;
+            if (!world_.agents.empty()) {
+                if (tactical_) updateInfluence();
+                else           world_.agents[0].initInfluence(world_);
+            }
+            replanArmy(tactical_ ? "modo tactico ON" : "modo tactico OFF");
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_UP) {
+            // [AA3 T4] Sube w (0..30).
+            tacticalW_ = std::min(30.0f, tacticalW_ + 1.0f);
+            replanArmy("w subida");
+        }
+        else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_DOWN) {
+            // [AA3 T4] Baja w (0..30).
+            tacticalW_ = std::max(0.0f, tacticalW_ - 1.0f);
+            replanArmy("w bajada");
         }
         else if (event.type == SDL_KEYUP && event.key.keysym.scancode == SDL_SCANCODE_N) {
             runTspBenchmark();
@@ -1075,8 +1259,7 @@ void Game::update(float dt)
     float step = iso_->mapScrollSpeed * dt;
 
     // Camera scrolling: WASD. (Arrow keys are Left/Right = cycle selected
-    // agent, see processInput - Up/Down are free but left unbound rather
-    // than half-repurposing the arrow cluster.)
+    // agent, see processInput - Up/Down now change the tactical weight w.)
     const Uint8* keys = SDL_GetKeyboardState(NULL);
     Vector2 scroll(0.0f, 0.0f);
     if (keys[SDL_SCANCODE_W]) scroll.y += step;
@@ -1103,6 +1286,14 @@ void Game::update(float dt)
     if (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)) {
         updateMouseTarget();
     }
+
+    // [AA3 T4] Rojos: eligen su siguiente punto y planifican con A*.
+    updatePatrols(world_);
+    // [AA3 T4] El lider recalcula la influencia de los enemigos cada frame.
+    if (tactical_) updateInfluence();
+    // [AA3 T4] Triggers de replanificacion.
+    updateTourProgress();   // [AA3 T2]
+    updateReplanning(dt);
 
     // Advance the AI, then sync each agent's animation to its motion.
     world_.update(dt);
@@ -1172,6 +1363,15 @@ void Game::render()
     for (const Drawable& d : drawList) {
         if (d.kind == 0) {
             drawAgent(d.idx);
+            // [AA3 T4] Los rojos comparten sprite con el azul: dos rombos rojos sobre la cabeza.
+            if (world_.agents[d.idx].team == Team::Red) {
+                int sx, sy;
+                worldToScreen(world_.agents[d.idx].position, sx, sy);
+                const SDL_Color red = { 0xff, 0x20, 0x20, 0xff };
+                int hy = sy - (int)(80 * iso_->zoomLevel);
+                DebugDraw::marker(sx, hy, (int)(9 * iso_->zoomLevel), red);
+                DebugDraw::marker(sx, hy, (int)(5 * iso_->zoomLevel), red);
+            }
         }
         else {
             drawObject(d.idx);

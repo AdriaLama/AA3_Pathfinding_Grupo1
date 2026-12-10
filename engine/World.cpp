@@ -86,7 +86,7 @@ void World::update(float dt)
     for (size_t n = 0; n < agents.size(); ++n) {
         if (agents[n].recruited) continue;
         for (const Agent& a : agents) {
-            if (a.recruited && distance(a.position, agents[n].position) < recruitRadius) {
+            if (a.recruited && a.team == Team::Blue && distance(a.position, agents[n].position) < recruitRadius) {   // [AA3 T4] solo el azul recluta
                 toRecruit.push_back(n);
                 break;
             }
@@ -95,7 +95,7 @@ void World::update(float dt)
     for (size_t n : toRecruit) {
         // Hereda el destino actual del ejercito para que se ponga en marcha.
         for (const Agent& a : agents) {
-            if (a.recruited && distance(a.position, agents[n].position) < recruitRadius) {
+            if (a.recruited && a.team == Team::Blue && distance(a.position, agents[n].position) < recruitRadius) {   // [AA3 T4] solo el azul recluta
                 agents[n].target = a.target;
                 agents[n].hasTarget = a.hasTarget;
                 agents[n].path = a.path;              // [AA3 T3] tambien hereda el camino

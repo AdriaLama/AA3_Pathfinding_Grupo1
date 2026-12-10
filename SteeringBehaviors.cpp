@@ -72,7 +72,7 @@ Steering Separation::GetSteering(const Agent& agent, const World& world) const
     Vector2 separationVector;
     for (const Agent& other : world.agents)
     {
-        if (&other == &agent || !other.recruited) continue;
+        if (&other == &agent || !other.recruited || other.team != agent.team) continue;   // [AA3 T4] solo el propio equipo
         if (distance(other.position, agent.position) < neighborRadius_)
         {
             separationVector += (agent.position - other.position);
@@ -94,7 +94,7 @@ Steering Cohesion::GetSteering(const Agent& agent, const World& world) const
     Vector2 averagePosition;
     for (const Agent& other : world.agents)
     {
-        if (&other == &agent || !other.recruited) continue;
+        if (&other == &agent || !other.recruited || other.team != agent.team) continue;   // [AA3 T4] solo el propio equipo
         if (distance(other.position, agent.position) < neighborRadius_)
         {
             averagePosition += other.position;
@@ -117,7 +117,7 @@ Steering Alignment::GetSteering(const Agent& agent, const World& world) const
     Vector2 averageVelocity;
     for (const Agent& other : world.agents)
     {
-        if (&other == &agent || !other.recruited) continue;
+        if (&other == &agent || !other.recruited || other.team != agent.team) continue;   // [AA3 T4] solo el propio equipo
         if (distance(other.position, agent.position) < neighborRadius_)
         {
             averageVelocity += other.velocity;
