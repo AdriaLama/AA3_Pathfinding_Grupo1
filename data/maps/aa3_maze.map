@@ -1,0 +1,432 @@
+# AA3 — laberint (tasca 1): passadissos de 3 caselles i parets d'1 casella.
+# Té camins alternatius (no és un laberint perfecte) i una plaça oberta al
+# centre per col·locar-hi l'exèrcit. Generat amb una llavor fixa.
+
+size 64 64
+
+repeat 3 1 0 block 0 3
+block 3 3
+repeat 3 0 1 block 3 4
+block 3 7
+block 3 11
+repeat 3 0 1 block 3 12
+block 3 15
+repeat 3 0 1 block 3 16
+block 3 19
+repeat 3 0 1 block 3 20
+block 3 23
+repeat 3 0 1 block 3 24
+block 3 27
+repeat 3 0 1 block 3 28
+block 3 31
+block 3 35
+repeat 3 0 1 block 3 36
+repeat 3 1 0 block 0 39
+block 3 39
+block 3 43
+repeat 3 0 1 block 3 44
+block 3 47
+repeat 3 0 1 block 3 48
+block 3 51
+block 3 55
+repeat 3 1 0 block 0 59
+block 3 59
+repeat 3 0 1 block 7 0
+block 7 3
+repeat 3 1 0 block 4 7
+block 7 7
+block 7 11
+repeat 3 0 1 block 7 12
+block 7 15
+repeat 3 0 1 block 7 16
+block 7 19
+block 7 23
+repeat 3 0 1 block 7 24
+block 7 27
+repeat 3 1 0 block 4 31
+block 7 31
+block 7 35
+block 7 39
+repeat 3 1 0 block 4 43
+block 7 43
+block 7 47
+repeat 3 0 1 block 7 48
+repeat 3 1 0 block 4 51
+block 7 51
+repeat 3 1 0 block 4 55
+block 7 55
+block 7 59
+repeat 3 1 0 block 8 3
+block 11 3
+repeat 3 1 0 block 8 7
+block 11 7
+repeat 3 0 1 block 11 8
+block 11 11
+repeat 3 0 1 block 11 12
+repeat 3 1 0 block 8 15
+block 11 15
+block 11 19
+repeat 3 0 1 block 11 20
+block 11 23
+repeat 3 1 0 block 8 27
+block 11 27
+repeat 3 1 0 block 8 31
+block 11 31
+repeat 3 0 1 block 11 32
+repeat 3 1 0 block 8 35
+block 11 35
+repeat 3 0 1 block 11 36
+block 11 39
+repeat 3 1 0 block 8 43
+block 11 43
+repeat 3 1 0 block 8 47
+block 11 47
+block 11 51
+repeat 3 1 0 block 8 55
+block 11 55
+repeat 3 1 0 block 8 59
+block 11 59
+block 15 3
+repeat 3 0 1 block 15 4
+repeat 3 1 0 block 12 7
+block 15 7
+block 15 11
+repeat 3 0 1 block 15 12
+block 15 15
+repeat 3 0 1 block 15 16
+repeat 3 1 0 block 12 19
+block 15 19
+repeat 3 1 0 block 12 23
+block 15 23
+repeat 3 1 0 block 12 27
+block 15 27
+block 15 31
+repeat 3 1 0 block 12 35
+block 15 35
+block 15 39
+repeat 3 0 1 block 15 40
+block 15 43
+repeat 3 0 1 block 15 44
+repeat 3 1 0 block 12 47
+block 15 47
+repeat 3 1 0 block 12 51
+block 15 51
+repeat 3 0 1 block 15 52
+block 15 55
+repeat 3 0 1 block 15 56
+block 15 59
+repeat 3 0 1 block 15 60
+block 19 3
+repeat 3 0 1 block 19 4
+block 19 7
+repeat 3 1 0 block 16 11
+block 19 11
+repeat 3 0 1 block 19 12
+block 19 15
+repeat 3 0 1 block 19 16
+block 19 19
+block 19 23
+repeat 3 0 1 block 19 24
+repeat 3 1 0 block 16 27
+block 19 27
+repeat 3 0 1 block 19 28
+repeat 3 1 0 block 16 31
+block 19 31
+repeat 3 0 1 block 19 32
+block 19 35
+repeat 3 0 1 block 19 36
+block 19 39
+repeat 3 0 1 block 19 40
+repeat 3 1 0 block 16 43
+block 19 43
+block 19 47
+repeat 3 0 1 block 19 48
+repeat 3 1 0 block 16 51
+block 19 51
+block 19 55
+block 19 59
+repeat 3 0 1 block 23 0
+block 23 3
+repeat 3 1 0 block 20 7
+block 23 7
+repeat 3 0 1 block 23 8
+block 23 11
+repeat 3 0 1 block 23 12
+block 23 15
+repeat 3 1 0 block 20 19
+block 23 19
+repeat 3 0 1 block 23 20
+block 23 23
+repeat 3 0 1 block 23 24
+block 23 27
+repeat 3 1 0 block 20 31
+block 23 31
+block 23 35
+repeat 3 0 1 block 23 36
+block 23 39
+repeat 3 1 0 block 20 43
+block 23 43
+block 23 47
+repeat 3 0 1 block 23 48
+block 23 51
+repeat 3 0 1 block 23 52
+repeat 3 1 0 block 20 55
+block 23 55
+repeat 3 1 0 block 20 59
+block 23 59
+repeat 3 1 0 block 24 3
+block 27 3
+repeat 3 0 1 block 27 4
+block 27 7
+repeat 3 0 1 block 27 8
+block 27 11
+repeat 3 1 0 block 24 15
+block 27 15
+repeat 3 1 0 block 24 19
+block 27 19
+block 27 23
+repeat 3 1 0 block 24 27
+block 27 27
+repeat 3 0 1 block 27 28
+block 27 31
+repeat 3 0 1 block 27 32
+repeat 3 1 0 block 24 35
+block 27 35
+repeat 3 1 0 block 24 39
+block 27 39
+repeat 3 1 0 block 24 43
+block 27 43
+repeat 3 0 1 block 27 44
+block 27 47
+repeat 3 0 1 block 27 48
+block 27 51
+repeat 3 0 1 block 27 52
+block 27 55
+repeat 3 0 1 block 27 56
+repeat 3 1 0 block 24 59
+block 27 59
+block 31 3
+block 31 7
+repeat 3 0 1 block 31 8
+repeat 3 1 0 block 28 11
+block 31 11
+repeat 3 0 1 block 31 12
+block 31 15
+repeat 3 0 1 block 31 16
+repeat 3 1 0 block 28 19
+block 31 19
+block 31 23
+repeat 3 0 1 block 31 24
+repeat 3 1 0 block 28 27
+block 31 27
+repeat 3 1 0 block 28 39
+block 31 39
+repeat 3 1 0 block 28 43
+block 31 43
+block 31 47
+repeat 3 0 1 block 31 48
+block 31 51
+repeat 3 1 0 block 28 55
+block 31 55
+block 31 59
+repeat 3 1 0 block 32 3
+block 35 3
+repeat 3 0 1 block 35 4
+repeat 3 1 0 block 32 7
+block 35 7
+block 35 11
+repeat 3 1 0 block 32 15
+block 35 15
+block 35 19
+repeat 3 0 1 block 35 20
+block 35 23
+repeat 3 0 1 block 35 24
+block 35 27
+repeat 3 1 0 block 32 39
+block 35 39
+repeat 3 0 1 block 35 40
+block 35 43
+repeat 3 0 1 block 35 44
+repeat 3 1 0 block 32 47
+block 35 47
+repeat 3 1 0 block 32 51
+block 35 51
+repeat 3 0 1 block 35 52
+block 35 55
+repeat 3 0 1 block 35 56
+repeat 3 1 0 block 32 59
+block 35 59
+block 39 3
+repeat 3 0 1 block 39 4
+block 39 7
+repeat 3 0 1 block 39 8
+repeat 3 1 0 block 36 11
+block 39 11
+repeat 3 1 0 block 36 15
+block 39 15
+repeat 3 0 1 block 39 16
+block 39 19
+repeat 3 0 1 block 39 20
+block 39 23
+repeat 3 1 0 block 36 27
+block 39 27
+block 39 31
+block 39 35
+block 39 39
+repeat 3 1 0 block 36 43
+block 39 43
+block 39 47
+repeat 3 1 0 block 36 51
+block 39 51
+repeat 3 1 0 block 36 55
+block 39 55
+block 39 59
+repeat 3 0 1 block 39 60
+repeat 3 0 1 block 43 0
+block 43 3
+block 43 7
+repeat 3 1 0 block 40 11
+block 43 11
+repeat 3 0 1 block 43 12
+block 43 15
+repeat 3 0 1 block 43 16
+block 43 19
+repeat 3 1 0 block 40 23
+block 43 23
+block 43 27
+repeat 3 0 1 block 43 28
+repeat 3 1 0 block 40 31
+block 43 31
+repeat 3 1 0 block 40 35
+block 43 35
+repeat 3 1 0 block 40 39
+block 43 39
+repeat 3 0 1 block 43 40
+block 43 43
+repeat 3 0 1 block 43 44
+repeat 3 1 0 block 40 47
+block 43 47
+repeat 3 0 1 block 43 48
+block 43 51
+repeat 3 0 1 block 43 52
+repeat 3 1 0 block 40 55
+block 43 55
+repeat 3 1 0 block 40 59
+block 43 59
+block 47 3
+repeat 3 0 1 block 47 4
+repeat 3 1 0 block 44 7
+block 47 7
+repeat 3 1 0 block 44 11
+block 47 11
+repeat 3 1 0 block 44 15
+block 47 15
+block 47 19
+repeat 3 1 0 block 44 23
+block 47 23
+repeat 3 1 0 block 44 27
+block 47 27
+block 47 31
+repeat 3 0 1 block 47 32
+repeat 3 1 0 block 44 35
+block 47 35
+repeat 3 0 1 block 47 36
+block 47 39
+repeat 3 0 1 block 47 40
+block 47 43
+repeat 3 0 1 block 47 44
+block 47 47
+repeat 3 0 1 block 47 48
+block 47 51
+repeat 3 0 1 block 47 52
+block 47 55
+repeat 3 0 1 block 47 56
+repeat 3 1 0 block 44 59
+block 47 59
+repeat 3 1 0 block 48 3
+block 51 3
+block 51 7
+repeat 3 0 1 block 51 8
+repeat 3 1 0 block 48 11
+block 51 11
+repeat 3 1 0 block 48 15
+block 51 15
+repeat 3 1 0 block 48 19
+block 51 19
+repeat 3 0 1 block 51 20
+block 51 23
+repeat 3 1 0 block 48 27
+block 51 27
+repeat 3 1 0 block 48 31
+block 51 31
+block 51 35
+repeat 3 0 1 block 51 36
+block 51 39
+repeat 3 0 1 block 51 40
+block 51 43
+repeat 3 0 1 block 51 44
+block 51 47
+block 51 51
+repeat 3 0 1 block 51 52
+block 51 55
+repeat 3 0 1 block 51 56
+block 51 59
+block 55 3
+repeat 3 0 1 block 55 4
+repeat 3 1 0 block 52 7
+block 55 7
+repeat 3 0 1 block 55 8
+block 55 11
+repeat 3 1 0 block 52 15
+block 55 15
+block 55 19
+repeat 3 1 0 block 52 23
+block 55 23
+repeat 3 1 0 block 52 27
+block 55 27
+block 55 31
+repeat 3 0 1 block 55 32
+block 55 35
+repeat 3 0 1 block 55 36
+block 55 39
+repeat 3 0 1 block 55 40
+block 55 43
+repeat 3 1 0 block 52 47
+block 55 47
+repeat 3 1 0 block 52 51
+block 55 51
+block 55 55
+repeat 3 0 1 block 55 56
+block 55 59
+repeat 3 0 1 block 55 60
+repeat 3 0 1 block 59 0
+block 59 3
+repeat 3 0 1 block 59 4
+block 59 7
+repeat 3 0 1 block 59 8
+block 59 11
+repeat 3 1 0 block 56 15
+block 59 15
+repeat 3 1 0 block 56 19
+block 59 19
+repeat 3 0 1 block 59 20
+block 59 23
+repeat 3 0 1 block 59 24
+block 59 27
+repeat 3 1 0 block 56 31
+block 59 31
+block 59 35
+repeat 3 0 1 block 59 36
+block 59 39
+repeat 3 1 0 block 56 43
+block 59 43
+repeat 3 1 0 block 56 47
+block 59 47
+repeat 3 0 1 block 59 48
+repeat 3 1 0 block 56 51
+block 59 51
+block 59 55
+repeat 3 0 1 block 59 56
+block 59 59
+repeat 3 1 0 block 60 15
+repeat 3 1 0 block 60 39

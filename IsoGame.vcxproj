@@ -87,6 +87,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="Benchmark.cpp" />
+    <ClCompile Include="Flocking.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="core\deltatimer.cpp" />
     <ClCompile Include="core\initclose.cpp" />
@@ -102,14 +104,21 @@
     <ClCompile Include="engine\Game.cpp" />
     <ClCompile Include="engine\MapLoader.cpp" />
     <ClCompile Include="engine\World.cpp" />
+    <ClCompile Include="Pathfinding.cpp" />
+    <ClCompile Include="Patrol.cpp" />
+    <ClCompile Include="SteeringBehaviors.cpp" />
+    <ClCompile Include="Tsp.cpp" />
+    <ClCompile Include="TspBenchmark.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Benchmark.hpp" />
     <ClInclude Include="core\deltatimer.hpp" />
     <ClInclude Include="core\initclose.hpp" />
     <ClInclude Include="core\logger.hpp" />
     <ClInclude Include="core\renderer.hpp" />
     <ClInclude Include="core\texture.hpp" />
     <ClInclude Include="core\texture_pool.hpp" />
+    <ClInclude Include="Flocking.h" />
     <ClInclude Include="iso\isoEngine.hpp" />
     <ClInclude Include="iso\isoMap.hpp" />
     <ClInclude Include="engine\Agent.hpp" />
@@ -120,6 +129,11 @@
     <ClInclude Include="engine\Vector2.hpp" />
     <ClInclude Include="engine\World.hpp" />
     <ClInclude Include="engine\WorldObject.hpp" />
+    <ClInclude Include="Pathfinding.hpp" />
+    <ClInclude Include="Patrol.hpp" />
+    <ClInclude Include="SteeringBehaviors.h" />
+    <ClInclude Include="Tsp.hpp" />
+    <ClInclude Include="TSPBenchmark.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="data\maps\demo.map" />

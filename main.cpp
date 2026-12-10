@@ -14,139 +14,147 @@
 #include <cstring>
 #include <string>
 
-// 128: pixel width of a ground tile's iso diamond on screen (halved
-// internally to a 64-unit world tile - see Game::init's WATCH OUT comment).
-// Purely visual; change freely, nothing AI-side depends on the exact number.
+ // 128: pixel width of a ground tile's iso diamond on screen (halved
+ // internally to a 64-unit world tile - see Game::init's WATCH OUT comment).
+ // Purely visual; change freely, nothing AI-side depends on the exact number.
 #define TILE_SIZE 128
 
 namespace {
 
-// DEMO ONLY — shows off the influence-map overlay (F1); it isn't a real AI
-// signal: paints a radial gradient into `agent`'s own influence map, centred
-// on (centerX, centerY) - max (+1) there, fading smoothly out to min (-1) at
-// the map's far corners, like a source of influence radiating out and
-// decaying with distance (the classic textbook picture of what this overlay
-// is for). Influence maps are per-agent (Agent::setInfluence), so each agent
-// can show a different picture; press F1 to see it, and (with more than one
-// agent) Left/Right to cycle whose map is drawn. Replace this with values
-// computed by your own AI code.
-void paintDemoInfluence(World &world, Agent &agent, int centerX, int centerY)
-{
-    agent.initInfluence(world);
-    int mapW = world.widthTiles;
-    int mapH = world.heightTiles;
-    float maxDist = 0.0f;
-    for (int cx : { 0, mapW - 1 }) {
-        for (int cy : { 0, mapH - 1 }) {
-            float dx = (float)(cx - centerX);
-            float dy = (float)(cy - centerY);
-            maxDist = std::max(maxDist, std::sqrt(dx * dx + dy * dy));
+    // Nudges (tileX, tileY) to the nearest walkable tile if it's blocked (e.g. a
+    // demo spawn point that happens to land on a tree) - searches outward ring
+    // by ring so it finds the closest opening rather than a fixed direction.
+    void nudgeOffBlockedTile(const World& world, int& tileX, int& tileY)
+    {
+        if (world.isWalkable(tileX, tileY)) {
+            return;
         }
-    }
-    for (int y = 0; y < mapH; ++y) {
-        for (int x = 0; x < mapW; ++x) {
-            float dx = (float)(x - centerX);
-            float dy = (float)(y - centerY);
-            float t = std::min(std::sqrt(dx * dx + dy * dy) / maxDist, 1.0f);   // 0 at centre, 1 at the far corners
-            agent.setInfluence(x, y, 1.0f - 2.0f * t);                          // +1 at centre -> -1 at the edges
-        }
-    }
-}
-
-// Nudges (tileX, tileY) to the nearest walkable tile if it's blocked (e.g. a
-// demo spawn point that happens to land on a tree) - searches outward ring
-// by ring so it finds the closest opening rather than a fixed direction.
-void nudgeOffBlockedTile(const World &world, int &tileX, int &tileY)
-{
-    if (world.isWalkable(tileX, tileY)) {
-        return;
-    }
-    int maxRadius = std::max(world.widthTiles, world.heightTiles);
-    for (int radius = 1; radius <= maxRadius; ++radius) {
-        for (int dy = -radius; dy <= radius; ++dy) {
-            for (int dx = -radius; dx <= radius; ++dx) {
-                if (std::max(std::abs(dx), std::abs(dy)) != radius) {
-                    continue;   // only the outer ring at this radius
-                }
-                if (world.isWalkable(tileX + dx, tileY + dy)) {
-                    tileX += dx;
-                    tileY += dy;
-                    return;
+        int maxRadius = std::max(world.widthTiles, world.heightTiles);
+        for (int radius = 1; radius <= maxRadius; ++radius) {
+            for (int dy = -radius; dy <= radius; ++dy) {
+                for (int dx = -radius; dx <= radius; ++dx) {
+                    if (std::max(std::abs(dx), std::abs(dy)) != radius) {
+                        continue;   // only the outer ring at this radius
+                    }
+                    if (world.isWalkable(tileX + dx, tileY + dy)) {
+                        tileX += dx;
+                        tileY += dy;
+                        return;
+                    }
                 }
             }
         }
     }
-}
 
-// True if the program was started with --windowed (or -w): boot into a
-// 1360x768 window instead of borderless fullscreen. This is the fallback for
-// a machine whose graphics driver or display setup misbehaves fullscreen -
-// F11 toggles the same thing while running.
-bool wantsWindowed(int argc, char *argv[])
-{
-    for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--windowed") == 0 || std::strcmp(argv[i], "-w") == 0) {
-            return true;
+    // Coloca al ejercito: un soldado en el centro (el lider, indice 0) y
+    // reclutas neutrales repartidos por el mapa. Game la llama tras cada loadMap.
+    // [AA3 T4] Al final se anaden los enemigos (equipo rojo) con su ruta de patrulla.
+    void spawnAgents(World& world)
+    {
+        world.agents.clear();
+
+        int tileX = world.widthTiles / 2;
+        int tileY = world.heightTiles / 2;
+        nudgeOffBlockedTile(world, tileX, tileY);
+        {
+            Agent agent;
+            agent.position = world.tileCenter(tileX, tileY);
+            agent.initInfluence(world);      // a 0; lo rellena el pathfinding
+            world.agents.push_back(agent);   // indice 0 = el jugador / lider
+        }
+
+        const float kRecruitSpots[][2] = {
+            { 0.15f, 0.15f },{ 0.85f, 0.15f },{ 0.15f, 0.85f },
+            { 0.85f, 0.85f },{ 0.50f, 0.88f },
+            { 0.30f, 0.50f },{ 0.70f, 0.50f },{ 0.50f, 0.20f },
+            { 0.50f, 0.25f },{ 0.10f, 0.80f }
+        };
+        for (const auto& spot : kRecruitSpots) {
+            int rx = (int)(world.widthTiles * spot[0]);
+            int ry = (int)(world.heightTiles * spot[1]);
+            nudgeOffBlockedTile(world, rx, ry);
+            Agent agent;
+            agent.recruited = false;
+            agent.position = world.tileCenter(rx, ry);
+            agent.initInfluence(world);
+            world.agents.push_back(agent);
+        }
+
+        // [AA3 T4] Equipo rojo: 3 patrullas en bucle (fracciones del mapa).
+        const float kRoutes[][4][2] = {
+            { { 0.25f,0.25f },{ 0.75f,0.25f },{ 0.75f,0.45f },{ 0.25f,0.45f } },
+            { { 0.75f,0.75f },{ 0.25f,0.75f },{ 0.25f,0.55f },{ 0.75f,0.55f } },
+            { { 0.60f,0.15f },{ 0.90f,0.50f },{ 0.60f,0.85f },{ 0.40f,0.50f } },
+        };
+        SteeringPtr patrolSteering = makePatrolSteering((float)world.tileSize);
+        for (const auto& route : kRoutes) {
+            Agent enemy;
+            enemy.team = Team::Red;
+            enemy.maxSpeed = 160.0f;                 // mas lentos que el azul
+            enemy.maxForce = enemy.maxSpeed * 4.0f;  // misma proporcion que el azul
+            enemy.steering = patrolSteering;         // si no, World::update le daria el del ejercito
+            for (const auto& p : route) {
+                int px = (int)(world.widthTiles * p[0]);
+                int py = (int)(world.heightTiles * p[1]);
+                nudgeOffBlockedTile(world, px, py);
+                enemy.patrolRoute.push_back(world.tileCenter(px, py));
+            }
+            enemy.position = enemy.patrolRoute[0];
+            enemy.patrolIndex = 0;                   // updatePatrols pasa al 1 en el primer frame
+            enemy.initInfluence(world);
+            world.agents.push_back(enemy);
         }
     }
-    return false;
-}
 
-// Checks that we're being run from the project folder, where data/ and logs/
-// live. Launching the .exe from inside bin\Debug\ instead gives a game with
-// no art and no map, which is confusing to debug from the symptoms alone, so
-// say so plainly in the log and on the console instead.
-void warnIfAssetsMissing(const std::string &mapPath)
-{
-    FILE *f = fopen(mapPath.c_str(), "r");
-    if (f != NULL) {
-        fclose(f);
-        return;
+    // True if the program was started with --windowed (or -w): boot into a
+    // 1360x768 window instead of borderless fullscreen. This is the fallback for
+    // a machine whose graphics driver or display setup misbehaves fullscreen -
+    // F11 toggles the same thing while running.
+    bool wantsWindowed(int argc, char* argv[])
+    {
+        for (int i = 1; i < argc; ++i) {
+            if (std::strcmp(argv[i], "--windowed") == 0 || std::strcmp(argv[i], "-w") == 0) {
+                return true;
+            }
+        }
+        return false;
     }
-    std::string msg = "ERROR: cannot find '" + mapPath + "' from the current working directory. "
-                      "Run the game from the project folder (the one holding data/ and logs/), "
-                      "not from bin/Debug. In Visual Studio this is the Debugging > Working "
-                      "Directory setting, already set to the project folder in IsoGame.vcxproj.";
-    Logger::Instance()->writeToLog(msg, "runlog.txt");
-    fprintf(stderr, "%s\n", msg.c_str());
-}
+
+    // Checks that we're being run from the project folder, where data/ and logs/
+    // live. Launching the .exe from inside bin\Debug\ instead gives a game with
+    // no art and no map, which is confusing to debug from the symptoms alone, so
+    // say so plainly in the log and on the console instead.
+    void warnIfAssetsMissing(const std::string& mapPath)
+    {
+        FILE* f = fopen(mapPath.c_str(), "r");
+        if (f != NULL) {
+            fclose(f);
+            return;
+        }
+        std::string msg = "ERROR: cannot find '" + mapPath + "' from the current working directory. "
+            "Run the game from the project folder (the one holding data/ and logs/), "
+            "not from bin/Debug. In Visual Studio this is the Debugging > Working "
+            "Directory setting, already set to the project folder in IsoGame.vcxproj.";
+        Logger::Instance()->writeToLog(msg, "runlog.txt");
+        fprintf(stderr, "%s\n", msg.c_str());
+    }
 
 } // namespace
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     Logger::Instance()->setLoggerDirectory("logs");
     Logger::Instance()->deleteLog("runlog.txt");
 
-    const char *kMapPath = "data/maps/demo.map";
-    warnIfAssetsMissing(kMapPath);
+    // [AA3] Mapa inicial; con 5 / 6 / 7 se cambia en caliente (ver Game::processInput).
+    const std::string kInitialMap = "data/maps/aa3_open.map";
+    warnIfAssetsMissing(kInitialMap);
 
-    initSDL((char *)"IsoEngine - AI Sandbox", !wantsWindowed(argc, argv));
+    initSDL((char*)"IsoEngine - AI Sandbox", !wantsWindowed(argc, argv));
 
-    // Build the runtime from a data-driven map (size + trees/blocks) ...
-    Game game(kMapPath, TILE_SIZE);
-
-    // ... place a few agents near the middle of the map, close enough
-    // together to demo Left/Right agent-cycling at a glance - Click sets
-    // the *selected* agent's target (Left/Right picks which one, Click
-    // moves it), and each gets its own personalised influence map, centred
-    // on its own spawn tile, so F1 visibly shows a different overlay
-    // per agent too.
-    // EXTEND: add/move agents here - push_back as many as you like, give
-    // each a distinct position.x/y (world units - see World::tileCenter),
-    // and optionally its own maxSpeed/radius/influence map.
-    int centerX = game.world().widthTiles / 2;
-    int centerY = game.world().heightTiles / 2;
-    const int spawnOffsets[3][2] = { { 0, 0 }, { -8, -8 }, { 8, 8 } };
-    for (const auto &offset : spawnOffsets) {
-        int tileX = centerX + offset[0];
-        int tileY = centerY + offset[1];
-        nudgeOffBlockedTile(game.world(), tileX, tileY);
-        Agent agent;
-        agent.position = game.world().tileCenter(tileX, tileY);
-        paintDemoInfluence(game.world(), agent, tileX, tileY);
-        game.world().agents.push_back(agent);
-    }
+    Game game(kInitialMap, TILE_SIZE);
+    game.setSpawnCallback(spawnAgents);   // para los cambios de mapa (5/6/7)
+    spawnAgents(game.world());            // colocacion inicial
     game.centerCameraOn(game.world().agents[0].position);
 
     // ... and run. Move the mouse; the agents seek the tile under it,

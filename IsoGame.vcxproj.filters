@@ -63,6 +63,19 @@
     <ClCompile Include="engine\World.cpp">
       <Filter>Source Files\engine</Filter>
     </ClCompile>
+    <ClCompile Include="Flocking.cpp" />
+    <ClCompile Include="SteeringBehaviors.cpp" />
+    <ClCompile Include="Pathfinding.cpp">
+      <Filter>Source Files\engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Benchmark.cpp">
+      <Filter>Source Files\engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Tsp.cpp" />
+    <ClCompile Include="TspBenchmark.cpp">
+      <Filter>Source Files\engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Patrol.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="core\deltatimer.hpp">
@@ -113,6 +126,17 @@
     <ClInclude Include="engine\WorldObject.hpp">
       <Filter>Source Files\engine</Filter>
     </ClInclude>
+    <ClInclude Include="Flocking.h" />
+    <ClInclude Include="SteeringBehaviors.h" />
+    <ClInclude Include="Pathfinding.hpp">
+      <Filter>Source Files\engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Benchmark.hpp">
+      <Filter>Source Files\engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Tsp.hpp" />
+    <ClInclude Include="TSPBenchmark.hpp" />
+    <ClInclude Include="Patrol.hpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="data\maps\demo.map">
